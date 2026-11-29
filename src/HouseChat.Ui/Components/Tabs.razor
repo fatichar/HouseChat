@@ -1,14 +1,20 @@
-@* Project sections. Opening one moves the reader into the compact layout. *@
+@* A page's sections. From the landing view, opening one collapses the header (a normal link, so back returns
+   to the landing view). Inside the focused view, switching tabs replaces the history entry, so back leaves the page section in one step. *@
 <nav class="hc-tabs" aria-label="Sections">
-    <a class="@On("discuss")" href="@Fmt.SectionUrl(Place.Slug, "discuss")" aria-current="@Current("discuss")">Discuss</a>
-    <a class="@On("details")" href="@Fmt.SectionUrl(Place.Slug, "details")" aria-current="@Current("details")">Details</a>
-    <a class="@On("units")" href="@Fmt.SectionUrl(Place.Slug, "units")" aria-current="@Current("units")">Units@(Place.UnitCount > 0 ? $" {Place.UnitCount}" : "")</a>
-    <a class="@On("people")" href="@Fmt.SectionUrl(Place.Slug, "people")" aria-current="@Current("people")">People@(Place.MemberCount > 0 ? $" {Place.MemberCount}" : "")</a>
+    <a class="@On("discuss")" href="@Fmt.SectionUrl(Place.Slug, "discuss")" data-replace="@Replace" aria-current="@Current("discuss")">Discuss</a>
+    <a class="@On("details")" href="@Fmt.SectionUrl(Place.Slug, "details")" data-replace="@Replace" aria-current="@Current("details")">Details</a>
+    @if (Place.Kind == PlaceKind.Project)
+    {
+        <a class="@On("units")" href="@Fmt.SectionUrl(Place.Slug, "units")" data-replace="@Replace" aria-current="@Current("units")">Units@(Place.UnitCount > 0 ? $" {Place.UnitCount}" : "")</a>
+    }
+    <a class="@On("people")" href="@Fmt.SectionUrl(Place.Slug, "people")" data-replace="@Replace" aria-current="@Current("people")">People@(Place.MemberCount > 0 ? $" {Place.MemberCount}" : "")</a>
 </nav>
 
 @code {
     [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
     [Parameter] public string Active { get; set; } = "discuss";
+    /// <summary>True inside the focused view: switching tabs replaces the history entry instead of adding one.</summary>
+    [Parameter] public bool Replace { get; set; }
 
     private string? On(string key) => key == Active ? "on" : null;
     private string? Current(string key) => key == Active ? "page" : null;

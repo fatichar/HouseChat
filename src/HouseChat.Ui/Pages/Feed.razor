@@ -13,23 +13,23 @@
 <main class="hc-wrap hc-wrap-wide hc-main">
 <h1 class="hc-sr">HouseChat feed</h1>
 
+<nav class="hc-seg" aria-label="Show">
+    <a class="@(_kind == FeedKind.Projects ? "on" : null)" href="@Url(kind: FeedKind.Projects, status: StatusFilter.Any, l: "")" aria-current="@(_kind == FeedKind.Projects ? "page" : null)">Projects</a>
+    <a class="@(_kind == FeedKind.Homes ? "on" : null)" href="@Url(kind: FeedKind.Homes, status: StatusFilter.Any, l: "")" aria-current="@(_kind == FeedKind.Homes ? "page" : null)">Homes</a>
+</nav>
+
 <form class="hc-search" action="/" method="get" role="search">
-    <input type="search" name="q" value="@Q" placeholder="Search a project, builder, locality or RERA no." aria-label="Search" />
-    @if (_filter != FeedFilter.All)
-    {
-        <input type="hidden" name="f" value="@F" />
-    }
-    @if (!string.IsNullOrEmpty(L))
-    {
-        <input type="hidden" name="l" value="@L" />
-    }
+    <input type="search" name="q" value="@Q" placeholder="@(_kind == FeedKind.Homes ? "Search homes by project or locality" : "Search a project, builder, locality or RERA no.")" aria-label="Search" />
+    @if (_kind == FeedKind.Homes) { <input type="hidden" name="k" value="homes" /> }
+    @if (_status != StatusFilter.Any) { <input type="hidden" name="s" value="@StatusKey(_status)" /> }
+    @if (!string.IsNullOrEmpty(L)) { <input type="hidden" name="l" value="@L" /> }
     <button type="submit">Search</button>
 </form>
 
-<nav class="hc-chips" aria-label="Filter">
-    @foreach (var (filter, label) in Filters)
+<nav class="hc-chips" aria-label="Status">
+    @foreach (var (status, label) in Statuses)
     {
-        <a class="hc-chip @(filter == _filter ? "on" : "")" href="@Url(f: filter)" aria-current="@(filter == _filter ? "page" : null)">@label</a>
+        <a class="hc-chip @(status == _status ? "on" : "")" href="@Url(status: status)" aria-current="@(status == _status ? "page" : null)">@label</a>
     }
 </nav>
 
@@ -39,7 +39,7 @@
         <a class="hc-chip @(string.IsNullOrEmpty(L) ? "on" : "")" href="@Url(l: "")">All of Pune</a>
         @foreach (var loc in _page.Localities)
         {
-            <a class="hc-chip @(loc.Slug == L ? "on" : "")" href="@Url(l: loc.Slug)">@loc.Name <span class="hc-n">@loc.Projects</span></a>
+            <a class="hc-chip @(loc.Slug == L ? "on" : "")" href="@Url(l: loc.Slug)">@loc.Name <span class="hc-n">@loc.Places</span></a>
         }
     </nav>
 }
@@ -58,7 +58,7 @@ else if (_page.Items.Count == 0)
         }
         else
         {
-            <p>No places here yet.</p>
+            <p>@(_kind == FeedKind.Homes ? "No homes match these filters yet." : "No projects match these filters yet.")</p>
         }
     </section>
 }
@@ -82,37 +82,44 @@ else
 </footer>
 
 @code {
-    private static readonly (FeedFilter Filter, string Label)[] Filters =
+    private static readonly (StatusFilter Status, string Label)[] Statuses =
     [
-        (FeedFilter.All, "All"),
-        (FeedFilter.Projects, "Projects"),
-        (FeedFilter.Homes, "Homes"),
-        (FeedFilter.UnderConstruction, "Under construction"),
+        (StatusFilter.Any, "Any stage"),
+        (StatusFilter.UnderConstruction, "Under construction"),
+        (StatusFilter.Ready, "Ready to move"),
     ];
 
     [SupplyParameterFromQuery] public string? Q { get; set; }
-    [SupplyParameterFromQuery] public string? F { get; set; }
+    [SupplyParameterFromQuery] public string? K { get; set; }
+    [SupplyParameterFromQuery] public string? S { get; set; }
     [SupplyParameterFromQuery] public string? L { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public int? PageNo { get; set; }
 
     private FeedPage? _page;
-    private FeedFilter _filter;
+    private FeedKind _kind;
+    private StatusFilter _status;
     private int _pageNo;
 
     protected override async Task OnParametersSetAsync()
     {
-        _filter = Enum.TryParse<FeedFilter>(F, ignoreCase: true, out var f) ? f : FeedFilter.All;
+        _kind = string.Equals(K, "homes", StringComparison.OrdinalIgnoreCase) ? FeedKind.Homes : FeedKind.Projects;
+        _status = S?.ToLowerInvariant() switch { "building" => StatusFilter.UnderConstruction, "ready" => StatusFilter.Ready, _ => StatusFilter.Any };
         _pageNo = Math.Max(1, PageNo ?? 1);
-        _page = await Feeds.GetFeedAsync(new FeedQuery(Q, _filter, string.IsNullOrEmpty(L) ? null : L, _pageNo));
+        _page = await Feeds.GetFeedAsync(new FeedQuery(Q, _kind, _status, string.IsNullOrEmpty(L) ? null : L, _pageNo));
     }
 
-    private string Url(FeedFilter? f = null, string? l = null, int page = 1)
+    private static string StatusKey(StatusFilter s) => s == StatusFilter.Ready ? "ready" : "building";
+
+    /// <summary>The feed URL with one thing changed. Switching between projects and homes resets the other filters.</summary>
+    private string Url(FeedKind? kind = null, StatusFilter? status = null, string? l = null, int page = 1)
     {
-        var filter = f ?? _filter;
+        var k = kind ?? _kind;
+        var st = status ?? _status;
         var locality = l ?? L;
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(Q)) parts.Add($"q={Uri.EscapeDataString(Q)}");
-        if (filter != FeedFilter.All) parts.Add($"f={filter.ToString().ToLowerInvariant()}");
+        if (kind is null && !string.IsNullOrWhiteSpace(Q)) parts.Add($"q={Uri.EscapeDataString(Q)}");
+        if (k == FeedKind.Homes) parts.Add("k=homes");
+        if (st != StatusFilter.Any) parts.Add($"s={StatusKey(st)}");
         if (!string.IsNullOrEmpty(locality)) parts.Add($"l={Uri.EscapeDataString(locality)}");
         if (page > 1) parts.Add($"page={page}");
         return parts.Count == 0 ? "/" : "/?" + string.Join('&', parts);

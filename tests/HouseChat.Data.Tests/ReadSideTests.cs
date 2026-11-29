@@ -64,16 +64,31 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
     }
 
     [Fact]
-    public async Task Feed_filters_by_kind_status_and_locality()
+    public async Task Feed_shows_projects_or_homes_never_both()
     {
-        var homes = await FeedAsync(new FeedQuery(Filter: FeedFilter.Homes));
+        var projects = await FeedAsync(new FeedQuery());
+        Assert.All(projects.Items, c => Assert.Equal(PlaceKind.Project, c.Kind));
+        Assert.Equal(8, projects.Items.Count);
+
+        var homes = await FeedAsync(new FeedQuery(Kind: FeedKind.Homes));
         Assert.All(homes.Items, c => Assert.Equal(PlaceKind.Property, c.Kind));
         Assert.Equal(4, homes.Items.Count);
         Assert.All(homes.Items, c => Assert.NotNull(c.ParentTitle));
+        Assert.Equal([("kharadi", 4)], homes.Localities.Select(l => (l.Slug, l.Places)));
+    }
 
-        var building = await FeedAsync(new FeedQuery(Filter: FeedFilter.UnderConstruction));
-        Assert.DoesNotContain(building.Items, c => c.Title == "Banyan Square");
+    [Fact]
+    public async Task Feed_filters_by_stage_and_locality()
+    {
+        var building = await FeedAsync(new FeedQuery(Status: StatusFilter.UnderConstruction));
+        Assert.Equal(7, building.Items.Count);
         Assert.All(building.Items, c => Assert.Equal(PlaceStatus.UnderConstruction, c.Status));
+
+        var ready = await FeedAsync(new FeedQuery(Status: StatusFilter.Ready));
+        Assert.Equal(["Banyan Square"], ready.Items.Select(c => c.Title));
+
+        var readyHomes = await FeedAsync(new FeedQuery(Kind: FeedKind.Homes, Status: StatusFilter.Ready));
+        Assert.Empty(readyHomes.Items);
 
         var wagholi = await FeedAsync(new FeedQuery(Locality: "wagholi"));
         Assert.Equal(["Indigo Fields", "Peacock Meadows"], wagholi.Items.Select(c => c.Title).Order());
@@ -206,8 +221,8 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
         var outputs = new List<object>
         {
             await new FeedService(db).GetFeedAsync(new FeedQuery()),
-            await new FeedService(db).GetFeedAsync(new FeedQuery(Filter: FeedFilter.Homes)),
-            await new FeedService(db).GetFeedAsync(new FeedQuery("riverstone", FeedFilter.Homes)),
+            await new FeedService(db).GetFeedAsync(new FeedQuery(Kind: FeedKind.Homes)),
+            await new FeedService(db).GetFeedAsync(new FeedQuery("riverstone", FeedKind.Homes)),
         };
         foreach (var f in flats)
         {

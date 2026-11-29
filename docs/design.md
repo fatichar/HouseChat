@@ -61,12 +61,12 @@ Locality ── Project (society / township)  ── one page, 5 fixed topic thr
 
 The approved mockups are from the 2026-11-29 discussion; the chat-first layout was approved the same day.
 
-1. **Feed:** cards showing cover, name, locality and builder, status, counts, the latest post, and "View all N posts". Filters: All, Projects, Homes, Under construction. Search covers name, locality, builder, and RERA number. Cards sit in columns on wide screens.
+1. **Feed:** two top-level views, Projects and Homes, never mixed (a home belongs to a project, so mixing repeats places). Filters under either: stage (Under construction, Ready to move) and locality. Cards show a title band in the place's colour, status chips, counts, and the latest post. Search covers name, locality, builder, and RERA number. Cards sit in columns on wide screens.
 2. **Project:** arriving at `/p/{slug}` shows the full header (cover, RERA badge, possession, % built, rating) above tabs Discuss · Details · Units · People. Discuss lists the five topics like a chat list (latest message, time, count). Opening a tab or topic collapses the header into a one-line bar with ← back and ⓘ details.
 3. **Topic chat** (`/p/{slug}/t/{topic}`): full-screen, WhatsApp-style. Oldest at the top, newest at the bottom, opened scrolled to the bottom; day separators; a reply is a new message quoting what it answers; composer pinned at the bottom. Reviews are the exception: rated cards, most helpful first.
-4. **Property:** `/p/{slug}` opens the chat directly under the compact bar ("Tower C · floor 12 · 3 BHK", never the flat number). Home and Building details sit behind ⓘ (`/p/{slug}/details`).
+4. **Property:** same two states as a project. `/p/{slug}` shows the full header ("Tower C · floor 12 · 3 BHK", never the flat number), tabs Discuss · Details · People, and the latest few messages. Opening a tab collapses the header; Discuss becomes the full-screen chat.
 5. **Layout by width:** phone, one column. From 768px, the feed list sits on the left as a chat list (WhatsApp Web). From 1100px, a third column on the right shows the page's summary and links, replacing ⓘ.
-6. **Back:** goes up one level (topic or tab → page → feed; flat → its project), so it also works when someone opens a shared link.
+6. **Back:** returns to the previous page on this site (browser history). Switching tabs or topics inside a page replaces the history entry, so one back leaves the section. With no history (a shared link), it goes up one level instead: section → page → feed.
 7. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists.
 8. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
 

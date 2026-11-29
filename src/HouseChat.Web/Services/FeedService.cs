@@ -16,12 +16,13 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
         ArgumentNullException.ThrowIfNull(query);
         var places = db.Places.AsNoTracking().Where(p => p.MergedIntoId == null);
 
-        places = query.Filter switch
+        var kind = query.Kind == FeedKind.Homes ? PlaceKind.Property : PlaceKind.Project;
+        var ofKind = places.Where(p => p.Kind == kind);
+        places = query.Status switch
         {
-            FeedFilter.Projects => places.Where(p => p.Kind == PlaceKind.Project),
-            FeedFilter.Homes => places.Where(p => p.Kind == PlaceKind.Property),
-            FeedFilter.UnderConstruction => places.Where(p => p.Kind == PlaceKind.Project && p.Status == PlaceStatus.UnderConstruction),
-            _ => places,
+            StatusFilter.UnderConstruction => ofKind.Where(p => p.Status == PlaceStatus.UnderConstruction),
+            StatusFilter.Ready => ofKind.Where(p => p.Status == PlaceStatus.Ready || p.Status == PlaceStatus.Occupied),
+            _ => ofKind,
         };
 
         if (!string.IsNullOrWhiteSpace(query.Locality))
@@ -31,9 +32,6 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
         var searching = !string.IsNullOrEmpty(search);
         if (searching)
         {
-            // A flat's name contains its project's name, so searching projects alone keeps
-            // results to one card per society unless the user asked for homes.
-            if (query.Filter != FeedFilter.Homes) places = places.Where(p => p.Kind == PlaceKind.Project);
             var like = $"%{EscapeLike(search!)}%";
             var rera = Normalize.Rera(search);
             places = places.Where(p =>
@@ -110,13 +108,13 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
             {
                 l.Slug,
                 l.Name,
-                Projects = db.Places.Count(p => p.LocalityId == l.Id && p.Kind == PlaceKind.Project && p.MergedIntoId == null),
+                Places = db.Places.Count(p => p.LocalityId == l.Id && p.Kind == kind && p.MergedIntoId == null),
             })
-            .Where(l => l.Projects > 0)
-            .OrderByDescending(l => l.Projects).ThenBy(l => l.Name)
+            .Where(l => l.Places > 0)
+            .OrderByDescending(l => l.Places).ThenBy(l => l.Name)
             .ToListAsync(ct);
 
-        return new FeedPage(cards, hasMore, localities.Select(l => new LocalityLink(l.Slug, l.Name, l.Projects)).ToList());
+        return new FeedPage(cards, hasMore, localities.Select(l => new LocalityLink(l.Slug, l.Name, l.Places)).ToList());
     }
 
     private static string EscapeLike(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");

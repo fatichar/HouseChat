@@ -5,51 +5,79 @@
 @inject IFeedService Feeds
 @inject NavigationManager Nav
 
+@*
+  Two states for every page, project or flat:
+  - Landing (/p/{slug}): the full header, the tabs below it, and a preview of the discussion.
+  - Focused (a tab or topic): the header collapses to one bar and the tab's content fills the screen.
+  Back follows the browser history (see housechat.js); its href is only the fallback for shared links.
+*@
+
 @if (_place is { } p)
 {
+    var isProject = p.Kind == PlaceKind.Project;
     <PageTitle>@PageTitle(p)</PageTitle>
 
-    <div class="hc-shell @(_view is View.Topic or View.FlatChat ? "is-chat" : "")">
+    <div class="hc-shell @(IsFullChat ? "is-chat" : "")">
         <SideList Items="_side" Current="@(p.Parent is null ? [p.Slug] : [p.Slug, p.Parent.Slug])" />
 
         <main class="hc-col">
             @switch (_view)
             {
                 case View.Landing:
-                    <CompactBar Class="hc-wide-only" Title="@p.Title" Subtitle="@($"{p.LocalityName} · {Plural(p.PostCount, "post")}")"
-                                BackHref="/" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <CompactBar Class="hc-wide-only" Title="@p.Title" Subtitle="@Subtitle(p)" BackHref="@LandingBack(p)"
+                                AvatarName="@p.Title" AvatarKey="@p.Slug" />
                     <div class="hc-scroll">
                         <div class="hc-narrow-only">
-                            <PlaceSummary Place="p" Heading="true" BackHref="/" />
+                            <PlaceSummary Place="p" Heading="true" BackHref="@LandingBack(p)" />
                         </div>
                         <Tabs Place="p" Active="discuss" />
-                        <TopicList Place="p" />
+                        @if (isProject)
+                        {
+                            <TopicList Place="p" />
+                        }
+                        else
+                        {
+                            <ChatView Messages="_chat" Preview="true" Empty="No posts about this home yet." />
+                            @if (_chat.Count > 0)
+                            {
+                                <p class="hc-open-chat"><a href="@Fmt.SectionUrl(p.Slug, "discuss")">Open the full discussion ›</a></p>
+                            }
+                        }
                         <Attribution Place="p" />
                     </div>
                     break;
 
                 case View.Section:
-                    <CompactBar Title="@p.Title" Subtitle="@SectionTitle(_section)" BackHref="@Fmt.PlaceUrl(p.Slug)"
+                    <CompactBar Title="@p.Title" Subtitle="@SectionTitle(p, _section)" BackHref="@Fmt.PlaceUrl(p.Slug)"
                                 InfoHref="@(_section == "details" ? null : Fmt.SectionUrl(p.Slug, "details"))" AvatarName="@p.Title" AvatarKey="@p.Slug" />
-                    <Tabs Place="p" Active="@_section" />
-                    <div class="hc-scroll">
-                        @switch (_section)
-                        {
-                            case "details":
-                                <FactSections Groups="p.Facts" OpenFirst="true" />
-                                <Attribution Place="p" />
-                                break;
-                            case "units":
-                                <UnitList Units="_units" />
-                                break;
-                            case "people":
-                                <PeopleView People="_people" />
-                                break;
-                            default:
-                                <TopicList Place="p" />
-                                break;
-                        }
-                    </div>
+                    <Tabs Place="p" Active="@_section" Replace="true" />
+                    @if (!isProject && _section == "discuss")
+                    {
+                        <ChatView Messages="_chat" Empty="No posts about this home yet." />
+                        <Composer />
+                    }
+                    else
+                    {
+                        <div class="hc-scroll">
+                            @switch (_section)
+                            {
+                                case "details":
+                                    <FactSections Groups="p.Facts" OpenFirst="true" />
+                                    <BuildingFacts Place="p" />
+                                    <Attribution Place="p" />
+                                    break;
+                                case "units":
+                                    <UnitList Units="_units" />
+                                    break;
+                                case "people":
+                                    <PeopleView People="_people" />
+                                    break;
+                                default:
+                                    <TopicList Place="p" />
+                                    break;
+                            }
+                        </div>
+                    }
                     break;
 
                 case View.Topic:
@@ -60,7 +88,8 @@
                     <nav class="hc-chips hc-chips-scroll hc-strip" aria-label="Topics">
                         @foreach (var t in p.Threads)
                         {
-                            <a class="hc-chip @(t.Key == Topic ? "on" : "")" href="@Fmt.TopicUrl(p.Slug, t.Key)" aria-current="@(t.Key == Topic ? "page" : null)">@t.Title</a>
+                            <a class="hc-chip @(t.Key == Topic ? "on" : "")" href="@Fmt.TopicUrl(p.Slug, t.Key)" data-replace
+                               aria-current="@(t.Key == Topic ? "page" : null)">@t.Title</a>
                         }
                     </nav>
                     @if (_view == View.Reviews)
@@ -77,43 +106,19 @@
                         <Composer />
                     }
                     break;
-
-                case View.FlatChat:
-                    <CompactBar Title="@p.Title" Subtitle="@($"in {p.Parent!.Title} · flat number hidden")" BackHref="@Fmt.PlaceUrl(p.Parent.Slug)"
-                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
-                    <ChatView Messages="_chat" Empty="No posts about this home yet." />
-                    <Composer />
-                    break;
-
-                case View.FlatDetails:
-                    <CompactBar Title="@p.Title" Subtitle="Details" BackHref="@Fmt.PlaceUrl(p.Slug)" AvatarName="@p.Title" AvatarKey="@p.Slug" />
-                    <div class="hc-scroll">
-                        <div class="hc-narrow-only">
-                            <PlaceSummary Place="p" />
-                        </div>
-                        <FactSections Groups="p.Facts" OpenFirst="true" />
-                        <BuildingFacts Place="p" />
-                    </div>
-                    break;
             }
         </main>
 
         <aside class="hc-info" aria-label="About this place">
             <PlaceSummary Place="p">
                 <nav class="hc-info-links">
-                    @if (p.Kind == PlaceKind.Project)
+                    <a href="@Fmt.SectionUrl(p.Slug, "discuss")">@(isProject ? "Topics" : "Discussion") <span>@(isProject ? p.Threads.Count : p.PostCount)</span></a>
+                    <a href="@Fmt.SectionUrl(p.Slug, "details")">Details <span>›</span></a>
+                    @if (isProject)
                     {
-                        <a href="@Fmt.PlaceUrl(p.Slug)">Topics <span>@p.Threads.Count</span></a>
-                        <a href="@Fmt.SectionUrl(p.Slug, "details")">Details <span>›</span></a>
                         <a href="@Fmt.SectionUrl(p.Slug, "units")">Units <span>@p.UnitCount</span></a>
-                        <a href="@Fmt.SectionUrl(p.Slug, "people")">People <span>@p.MemberCount</span></a>
                     }
-                    else
-                    {
-                        <a href="@Fmt.PlaceUrl(p.Slug)">Discussion <span>@p.PostCount</span></a>
-                        <a href="@Fmt.SectionUrl(p.Slug, "details")">Details <span>›</span></a>
-                        <a href="@Fmt.PlaceUrl(p.Parent!.Slug)">@p.Parent.Title <span>›</span></a>
-                    }
+                    <a href="@Fmt.SectionUrl(p.Slug, "people")">People <span>@p.MemberCount</span></a>
                 </nav>
                 <Attribution Place="p" />
             </PlaceSummary>
@@ -122,9 +127,13 @@
 }
 
 @code {
-    private enum View { Landing, Section, Topic, Reviews, FlatChat, FlatDetails }
+    private enum View { Landing, Section, Topic, Reviews }
 
-    private static readonly string[] Sections = ["discuss", "details", "units", "people"];
+    private static readonly string[] ProjectSections = ["discuss", "details", "units", "people"];
+    private static readonly string[] HomeSections = ["discuss", "details", "people"];
+
+    /// <summary>On a flat's landing view, how many recent messages to preview under the tabs.</summary>
+    private const int PreviewCount = 4;
 
     [Parameter] public string Slug { get; set; } = "";
     [Parameter] public string? Section { get; set; }
@@ -138,6 +147,8 @@
     private IReadOnlyList<PostView> _reviews = [];
     private IReadOnlyList<UnitSummary> _units = [];
     private PeopleSummary? _people;
+
+    private bool IsFullChat => _view == View.Topic || (_view == View.Section && _section == "discuss" && _place?.Kind == PlaceKind.Property);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -157,34 +168,50 @@
 
         _view = view;
         _section = Section ?? "discuss";
+        var isProject = p.Kind == PlaceKind.Project;
         switch (view)
         {
-            case View.Topic: _chat = await Places.GetChatAsync(p.Id, Topic!); break;
-            case View.FlatChat: _chat = await Places.GetChatAsync(p.Id, p.Threads[0].Key); break;
+            case View.Topic:
+                _chat = await Places.GetChatAsync(p.Id, Topic!);
+                break;
             case View.Reviews:
                 _reviews = (await Places.GetPostsAsync(p.Id, "reviews"))
                     .OrderByDescending(r => r.Helpful).ThenByDescending(r => r.CreatedAt).ToList();
                 break;
-            case View.Section when _section == "units": _units = await Places.GetUnitsAsync(p.Id); break;
-            case View.Section when _section == "people": _people = await Places.GetPeopleAsync(p.Id); break;
+            case View.Landing when !isProject:
+                _chat = (await Places.GetChatAsync(p.Id, p.Threads[0].Key)).TakeLast(PreviewCount).ToList();
+                break;
+            case View.Section when !isProject && _section == "discuss":
+                _chat = await Places.GetChatAsync(p.Id, p.Threads[0].Key);
+                break;
+            case View.Section when _section == "units":
+                _units = await Places.GetUnitsAsync(p.Id);
+                break;
+            case View.Section when _section == "people":
+                _people = await Places.GetPeopleAsync(p.Id);
+                break;
         }
-        _side = (await Feeds.GetFeedAsync(new FeedQuery())).Items;
+        var kind = isProject ? FeedKind.Projects : FeedKind.Homes;
+        _side = (await Feeds.GetFeedAsync(new FeedQuery(Kind: kind))).Items;
         _place = p;
     }
 
     /// <summary>Which screen the URL asks for, or null if it doesn't exist for this kind of place.</summary>
     private View? ResolveView(PlaceDetail p)
     {
-        if (p.Kind == PlaceKind.Property)
-        {
-            if (Topic is not null) return null;
-            return Section switch { null => View.FlatChat, "details" => View.FlatDetails, _ => null };
-        }
+        var isProject = p.Kind == PlaceKind.Project;
         if (Topic is not null)
-            return p.Threads.Any(t => t.Key == Topic) ? (Topic == "reviews" ? View.Reviews : View.Topic) : null;
+            return isProject && p.Threads.Any(t => t.Key == Topic) ? (Topic == "reviews" ? View.Reviews : View.Topic) : null;
         if (Section is null) return View.Landing;
-        return Sections.Contains(Section) ? View.Section : null;
+        return (isProject ? ProjectSections : HomeSections).Contains(Section) ? View.Section : null;
     }
+
+    /// <summary>Fallback for back on a landing view, used when there's no history (someone opened a shared link).</summary>
+    private static string LandingBack(PlaceDetail p) => p.Kind == PlaceKind.Project ? "/" : "/?k=homes";
+
+    private static string Subtitle(PlaceDetail p) => p.Parent is null
+        ? $"{p.LocalityName} · {Plural(p.PostCount, "post")}"
+        : $"in {p.Parent.Title} · flat number hidden";
 
     private string PageTitle(PlaceDetail p)
     {
@@ -192,19 +219,18 @@
         var what = _view switch
         {
             View.Topic or View.Reviews => p.Threads.Single(t => t.Key == Topic).Title + " · ",
-            View.Section when _section != "discuss" => SectionTitle(_section) + " · ",
-            View.FlatDetails => "Details · ",
+            View.Section => SectionTitle(p, _section) + " · ",
             _ => "",
         };
         return $"{what}{where} · HouseChat";
     }
 
-    private static string SectionTitle(string section) => section switch
+    private static string SectionTitle(PlaceDetail p, string section) => section switch
     {
         "details" => "Details",
         "units" => "Units",
         "people" => "People",
-        _ => "Topics",
+        _ => p.Kind == PlaceKind.Project ? "Topics" : "Discussion",
     };
 
     private static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";

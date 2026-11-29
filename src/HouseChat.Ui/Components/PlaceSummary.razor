@@ -1,41 +1,54 @@
-@* The page's identity: cover, name, key numbers. Full width on a phone's landing view; the right-hand panel on desktop. *@
+@* The page's identity: title band in the place's colour, tags, key numbers.
+   Full width on a phone's landing view; the right-hand panel on desktop. *@
 <section class="hc-summary">
-    <div class="hc-cover hc-cover-@Fmt.Hue(Place.Parent?.Slug ?? Place.Slug) hc-cover-sm">
+    <div class="hc-summary-band hc-band hc-hue-@Fmt.Hue(Place.Slug)">
         @if (BackHref is not null)
         {
-            <a class="hc-icon-btn hc-on-cover" href="@BackHref" aria-label="Back">
+            <a class="hc-icon-btn" href="@BackHref" data-back aria-label="Back">
                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </a>
         }
-        @if (Place.Parent is not null)
-        {
-            <a class="hc-pill" href="@Fmt.PlaceUrl(Place.Parent.Slug)">Part of @Place.Parent.Title ›</a>
-        }
-        else if (Place.ReraId is not null)
-        {
-            <span class="hc-pill">RERA @Place.ReraId@(Place.Verified ? " ✓ from registry" : "")</span>
-        }
-    </div>
-    <div class="hc-summary-body">
-        @if (Heading)
-        {
-            <h1 class="hc-summary-title">@Place.Title</h1>
-        }
-        else
-        {
-            <div class="hc-summary-title">@Place.Title</div>
-        }
-        <p class="hc-sub">
-            @if (Place.Kind == PlaceKind.Project)
+        <Avatar Name="@Place.Title" Key="@Place.Slug" />
+        <div>
+            @if (Heading)
             {
-                @($"{Place.LocalityName}, {Place.City}")
-                @if (Place.Builder is not null) { <span> · @Place.Builder</span> }
+                <h1 class="hc-summary-title">@Place.Title</h1>
             }
             else
             {
-                <span>Flat number hidden · @Place.MemberCount following</span>
+                <div class="hc-summary-title">@Place.Title</div>
             }
-        </p>
+            <p class="hc-sub">
+                @if (Place.Kind == PlaceKind.Project)
+                {
+                    @($"{Place.LocalityName}, {Place.City}")
+                    @if (Place.Builder is not null) { <span> · @Place.Builder</span> }
+                }
+                else
+                {
+                    <span>Flat number hidden · @Place.MemberCount following</span>
+                }
+            </p>
+        </div>
+    </div>
+    <div class="hc-summary-body">
+        <div class="hc-tags">
+            @if (Place.Parent is not null)
+            {
+                <a class="hc-tag hc-tag-link" href="@Fmt.PlaceUrl(Place.Parent.Slug)">Part of @Place.Parent.Title ›</a>
+            }
+            else
+            {
+                @if (Place.Status is not null)
+                {
+                    <span class="hc-tag @(Place.Status == PlaceStatus.UnderConstruction ? "hc-tag-status" : "hc-tag-ready")">@Fmt.Status(Place.Status)</span>
+                }
+                @if (Place.ReraId is not null)
+                {
+                    <span class="hc-tag hc-tag-rera">RERA @Place.ReraId@(Place.Verified ? " ✓" : "")</span>
+                }
+            }
+        </div>
         <div class="hc-tiles">
             <div><strong>@(Place.Possession is { } d ? Fmt.ShortMonth(d) : "—")</strong><span>Possession</span></div>
             @if (Place.Kind == PlaceKind.Project)

@@ -1,6 +1,6 @@
 <article class="hc-card">
     <a class="hc-card-link" href="@Fmt.PlaceUrl(Card.Slug)">
-        <div class="hc-card-head">
+        <div class="hc-card-head hc-band hc-hue-@Fmt.Hue(Card.Slug)">
             <Avatar Name="@Card.Title" Key="@Card.Slug" />
             <div>
                 <h2 class="hc-card-title">@Card.Title</h2>
@@ -13,21 +13,21 @@
                     {
                         <span>@Card.LocalityName</span>
                         @if (Card.Builder is not null) { <span> · @Card.Builder</span> }
-                        @if (Card.ReraVerified) { <span> · RERA ✓</span> }
                     }
                 </div>
             </div>
         </div>
-        @if (Card.Kind == PlaceKind.Project)
-        {
-            <div class="hc-cover hc-cover-@Fmt.Hue(Card.Slug)">
-                @if (Card.Status is not null)
-                {
-                    <span class="hc-pill">@Fmt.Status(Card.Status)@(Card.Possession is { } d && Card.Status == PlaceStatus.UnderConstruction ? $" · {Fmt.Month(d)}" : "")</span>
-                }
-            </div>
-        }
         <div class="hc-card-body">
+            @if (Card.Kind == PlaceKind.Project && (Card.Status is not null || Card.ReraVerified))
+            {
+                <div class="hc-tags">
+                    @if (Card.Status is not null)
+                    {
+                        <span class="hc-tag @(Card.Status == PlaceStatus.UnderConstruction ? "hc-tag-status" : "hc-tag-ready")">@Fmt.Status(Card.Status)@(Card.Possession is { } d && Card.Status == PlaceStatus.UnderConstruction ? $" · {Fmt.Month(d)}" : "")</span>
+                    }
+                    @if (Card.ReraVerified) { <span class="hc-tag hc-tag-rera">RERA ✓</span> }
+                </div>
+            }
             <div class="hc-counts">
                 <span>@Fmt.Count(Card.PostCount) @(Card.PostCount == 1 ? "post" : "posts")</span>
                 @if (Card.Rating is { } r)

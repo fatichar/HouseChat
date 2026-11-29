@@ -1,6 +1,6 @@
 @* The one-line header used once the reader is inside a page: back, who, what, and the info button. *@
-<header class="hc-cbar @Class">
-    <a class="hc-icon-btn" href="@BackHref" aria-label="Back">
+<header class="hc-cbar hc-band hc-hue-@Fmt.Hue(AvatarKey ?? AvatarName) @Class">
+    <a class="hc-icon-btn" href="@BackHref" data-back aria-label="Back">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </a>
     <Avatar Name="@AvatarName" Key="@AvatarKey" />

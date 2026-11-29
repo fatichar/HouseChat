@@ -1,6 +1,6 @@
 @* A topic as a chat: oldest at the top, newest at the bottom, opened scrolled to the bottom.
    The scroller uses flex-direction: column-reverse, which starts at the bottom without any script. *@
-<div class="hc-chat" role="log" aria-label="Messages">
+<div class="hc-chat @(Preview ? "hc-chat-preview" : "")" role="log" aria-label="Messages">
     <div class="hc-chat-inner">
         @if (Messages.Count == 0)
         {
@@ -17,10 +17,10 @@
             }
             <article class="hc-msg @(m.Author.Official is not null ? "is-official" : "")" id="post-@m.Id">
                 <Avatar Name="@m.Author.DisplayName" Key="@m.Author.Handle" />
-                <div class="hc-bubble">
+                <div class="hc-bubble hc-hue-@Fmt.Hue(m.Author.Handle)">
                     @if (m.Quote is { } q)
                     {
-                        <div class="hc-quote"><span class="hc-handle">@q.AuthorHandle</span> @q.Body</div>
+                        <div class="hc-quote hc-hue-@Fmt.Hue(q.AuthorHandle)"><span class="hc-handle">@q.AuthorHandle</span> @q.Body</div>
                     }
                     <div class="hc-post-head">
                         <span class="hc-handle">@m.Author.Handle</span>
@@ -57,4 +57,6 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ChatMessage> Messages { get; set; } = [];
     [Parameter] public string Empty { get; set; } = "No messages yet. Start the conversation.";
+    /// <summary>A few recent messages inline on a landing view, rather than a full-height scrolling chat.</summary>
+    [Parameter] public bool Preview { get; set; }
 }

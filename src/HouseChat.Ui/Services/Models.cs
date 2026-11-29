@@ -5,13 +5,21 @@ namespace HouseChat.Ui.Services;
 // View models the UI renders. None of them carries a flat number: Place.UnitNoPrivate
 // never leaves the data layer. Tests serialise every one of these to check that.
 
-public enum FeedFilter { All, Projects, Homes, UnderConstruction }
+/// <summary>The feed shows projects or homes, never both: a home belongs to a project, so mixing them repeats places.</summary>
+public enum FeedKind { Projects, Homes }
 
-public sealed record FeedQuery(string? Search = null, FeedFilter Filter = FeedFilter.All, string? Locality = null, int Page = 1);
+public enum StatusFilter { Any, UnderConstruction, Ready }
+
+public sealed record FeedQuery(
+    string? Search = null,
+    FeedKind Kind = FeedKind.Projects,
+    StatusFilter Status = StatusFilter.Any,
+    string? Locality = null,
+    int Page = 1);
 
 public sealed record FeedPage(IReadOnlyList<PlaceCard> Items, bool HasMore, IReadOnlyList<LocalityLink> Localities);
 
-public sealed record LocalityLink(string Slug, string Name, int Projects);
+public sealed record LocalityLink(string Slug, string Name, int Places);
 
 public sealed record PlaceCard(
     string Slug,
