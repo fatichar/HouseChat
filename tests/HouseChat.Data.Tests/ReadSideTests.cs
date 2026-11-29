@@ -178,6 +178,8 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
         Assert.Equal(PostKind.Review, Assert.Single(reviews).Kind);
         Assert.Equal(OfficialKind.Owner, reviews[0].Replies.Single().Author.Official);
         Assert.Equal("meera", Assert.Single(questions).Author.Handle);
+        Assert.Equal(["Living room", "View from the balcony", "Main bedroom", "Kitchen", "Bathroom"], flat.Photos!.Select(x => x.Caption));
+        Assert.All(flat.Photos!, x => Assert.StartsWith("/seed-media/", x.Url, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -19,6 +19,19 @@
         return !!(nav && nav.currentEntry && nav.currentEntry.index > 0);
     }
 
+    // 3. Photo carousel arrows: scroll the track by one slide (swiping needs no script).
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-carousel]');
+        if (!btn) return;
+        var track = btn.closest('.hc-carousel').querySelector('.hc-carousel-track');
+        var step = track.clientWidth * Number(btn.getAttribute('data-carousel'));
+        var atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+        var atStart = track.scrollLeft <= 2;
+        if (step > 0 && atEnd) track.scrollTo({ left: 0, behavior: 'smooth' });
+        else if (step < 0 && atStart) track.scrollTo({ left: track.scrollWidth, behavior: 'smooth' });
+        else track.scrollBy({ left: step, behavior: 'smooth' });
+    });
+
     document.addEventListener('click', function (e) {
         if (!plainClick(e)) return;
         var back = e.target.closest('a[data-back]');

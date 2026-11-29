@@ -17,6 +17,7 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             .Include(p => p.Parent)
             .Include(p => p.Facts)
             .Include(p => p.Threads)
+            .Include(p => p.Photos)
             .AsSplitQuery()
             .SingleOrDefaultAsync(p => p.PublicSlug == slug, ct);
 
@@ -86,7 +87,8 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             units,
             facts,
             threads,
-            officials);
+            officials,
+            place.Photos.OrderBy(x => x.Sort).ThenBy(x => x.Id).Select(x => new PhotoView(x.Url, x.Caption, x.Source)).ToList());
         return new PlaceLookup(detail, null);
     }
 

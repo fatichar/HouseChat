@@ -41,6 +41,7 @@ public class Place
 
     public List<DiscussionThread> Threads { get; } = [];
     public List<PlaceFact> Facts { get; } = [];
+    public List<PlacePhoto> Photos { get; } = [];
 
     /// <summary>What the page header shows. For flats: "Tower C · floor 12 · 3 BHK".</summary>
     public string DisplayName => Kind == PlaceKind.Property && ParentId is not null ? UnitLabel(Tower, Floor, Config) : Name;

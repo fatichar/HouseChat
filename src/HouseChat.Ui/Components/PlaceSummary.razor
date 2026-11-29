@@ -1,8 +1,22 @@
 @* The page's identity: title band in the place's colour, tags, key numbers.
    Full width on a phone's landing view; the right-hand panel on desktop. *@
 <section class="hc-summary">
+    @{ var hasPhotos = Place.Photos is { Count: > 0 }; }
+    @if (hasPhotos)
+    {
+        <div class="hc-summary-media">
+            <PhotoCarousel Photos="Place.Photos!" />
+            @if (BackHref is not null)
+            {
+                @* With photos on top, back sits over them, where a phone user's thumb expects it. *@
+                <a class="hc-icon-btn hc-on-photo" href="@BackHref" data-back aria-label="Back">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </a>
+            }
+        </div>
+    }
     <div class="hc-summary-band hc-band hc-hue-@Fmt.Hue(Place.Slug)">
-        @if (BackHref is not null)
+        @if (BackHref is not null && !hasPhotos)
         {
             <a class="hc-icon-btn" href="@BackHref" data-back aria-label="Back">
                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>

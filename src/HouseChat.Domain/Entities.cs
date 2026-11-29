@@ -33,6 +33,22 @@ public class PlaceFact
     public DateTimeOffset AsOf { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>
+/// A photo of a place, shown in the page's carousel. Url points at object storage (R2/B2) in
+/// production; seed data uses files served by the web host.
+/// </summary>
+public class PlacePhoto
+{
+    public long Id { get; set; }
+    public long PlaceId { get; set; }
+    public required string Url { get; set; }
+    public string Caption { get; set; } = "";
+    public int Sort { get; set; }
+    public PlaceSource Source { get; set; } = PlaceSource.User;
+    public long? AddedById { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>Old slugs that redirect to a place after a merge or rename, so shared links keep working.</summary>
 public class PlaceAlias
 {

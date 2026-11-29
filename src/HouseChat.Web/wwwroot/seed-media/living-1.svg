@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Living room (sample illustration)">
+<title>Living room (sample illustration)</title>
+<rect width="1200" height="560" fill="#f3e6d3"/><rect y="560" width="1200" height="240" fill="#c79a6b"/><rect x="118" y="98" width="404" height="324" rx="6" fill="#ffffff"/>
+<rect x="130" y="110" width="380" height="300" fill="#9fd3f5"/><circle cx="415.0" cy="200.0" r="36.0" fill="#ffe08a"/>
+<path d="M130 344.0 l76.0 -66.0 l68.39999999999999 36.0 l95.0 -90.0 l140.6 120.0 V410 H130 Z" fill="#7cc4a4" fill-opacity=".8"/>
+<rect x="314.0" y="110" width="12" height="300" fill="#ffffff"/>
+<rect x="700" y="140" width="300" height="200" rx="8" fill="#e8613c" fill-opacity=".85"/>
+<rect x="720" y="160" width="260" height="160" rx="4" fill="#f7b267"/>
+<path d="M560 470 h520 a30 30 0 0 1 30 30 v90 h-580 v-90 a30 30 0 0 1 30 -30 Z" fill="#2f7bf0"/>
+<rect x="570" y="420" width="500" height="90" rx="30" fill="#4b8ff5"/>
+<rect x="600" y="440" width="110" height="70" rx="18" fill="#ffd166"/>
+<rect x="930" y="440" width="110" height="70" rx="18" fill="#ef476f"/>
+<rect x="560" y="590" width="16" height="40" fill="#5b4636"/><rect x="1094" y="590" width="16" height="40" fill="#5b4636"/>
+<ellipse cx="600" cy="700" rx="330" ry="55" fill="#e0c3a0"/>
+<rect x="430" y="640" width="260" height="22" rx="8" fill="#7a5a43"/>
+<g transform="translate(1140 560) scale(0.9)">
+<path d="M0 0 c-60 -40 -70 -120 -20 -170 c10 60 30 90 20 170 Z" fill="#2f9e6b"/>
+<path d="M0 0 c50 -50 90 -110 60 -180 c-30 50 -60 100 -60 180 Z" fill="#43b97f"/>
+<path d="M0 0 c-10 -70 0 -150 10 -200 c20 60 10 140 -10 200 Z" fill="#268a5c"/>
+<path d="M-45 0 h90 l-12 90 h-66 Z" fill="#c8693b"/></g>
+<g font-family="system-ui, sans-serif" font-size="26" font-weight="600">
+<rect x="970" y="738" width="206" height="42" rx="21" fill="#000" fill-opacity=".45"/>
+<text x="1073" y="767" text-anchor="middle" fill="#fff">Sample photo</text>
+</g>
+</svg>

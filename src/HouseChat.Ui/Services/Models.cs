@@ -66,7 +66,10 @@ public sealed record PlaceDetail(
     int UnitCount,
     IReadOnlyList<FactGroup> Facts,
     IReadOnlyList<ThreadSummary> Threads,
-    IReadOnlyList<OfficialKind> Officials);
+    IReadOnlyList<OfficialKind> Officials,
+    IReadOnlyList<PhotoView>? Photos = null);
+
+public sealed record PhotoView(string Url, string Caption, PlaceSource Source);
 
 public sealed record FactGroup(string Name, IReadOnlyList<FactView> Facts);
 

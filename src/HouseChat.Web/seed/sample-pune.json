@@ -39,9 +39,21 @@
       },
       "units": [
         { "key": "c1203", "tower": "C", "unit": "1203", "config": "3 BHK",
-          "facts": { "Home": { "Carpet area": "1,180 sq ft", "Facing": "East", "Balconies": "2" } } },
+          "facts": { "Home": { "Carpet area": "1,180 sq ft", "Facing": "East", "Balconies": "2" } },
+          "photos": [
+            { "url": "/seed-media/living-1.svg", "caption": "Living room" },
+            { "url": "/seed-media/balcony-1.svg", "caption": "View from the balcony" },
+            { "url": "/seed-media/bedroom-1.svg", "caption": "Main bedroom" },
+            { "url": "/seed-media/kitchen-1.svg", "caption": "Kitchen" },
+            { "url": "/seed-media/bathroom-1.svg", "caption": "Bathroom" }
+          ] },
         { "key": "a0704", "tower": "A", "unit": "0704", "config": "2 BHK",
-          "facts": { "Home": { "Carpet area": "760 sq ft", "Facing": "North" } } },
+          "facts": { "Home": { "Carpet area": "760 sq ft", "Facing": "North" } },
+          "photos": [
+            { "url": "/seed-media/exterior-1.svg", "caption": "Tower A from the garden" },
+            { "url": "/seed-media/kitchen-1.svg", "caption": "Kitchen" },
+            { "url": "/seed-media/living-1.svg", "caption": "Living room" }
+          ] },
         { "key": "c0902", "tower": "C", "unit": "0902", "config": "2 BHK" }
       ]
     },
@@ -63,7 +75,11 @@
         "Amenities": { "Gym": "Yes", "Jogging track": "Yes" }
       },
       "units": [
-        { "key": "b1501", "tower": "B", "unit": "1501", "config": "2 BHK" }
+        { "key": "b1501", "tower": "B", "unit": "1501", "config": "2 BHK",
+          "photos": [
+            { "url": "/seed-media/bedroom-1.svg", "caption": "Bedroom" },
+            { "url": "/seed-media/exterior-1.svg", "caption": "Tower B" }
+          ] }
       ]
     },
     {

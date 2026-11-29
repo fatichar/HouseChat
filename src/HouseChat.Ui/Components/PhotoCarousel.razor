@@ -1,0 +1,31 @@
+@* Swipeable photos: CSS scroll-snap does the work, so it swipes on phones with no script.
+   The arrow buttons (wider screens) are wired in housechat.js. *@
+@if (Photos.Count > 0)
+{
+    <section class="hc-carousel" aria-roledescription="carousel" aria-label="Photos">
+        <div class="hc-carousel-track" tabindex="0">
+            @for (var i = 0; i < Photos.Count; i++)
+            {
+                var photo = Photos[i];
+                <figure class="hc-slide" aria-roledescription="slide" aria-label="@($"{i + 1} of {Photos.Count}")">
+                    <img src="@photo.Url" alt="@(string.IsNullOrEmpty(photo.Caption) ? $"Photo {i + 1}" : photo.Caption)"
+                         loading="@(i == 0 ? "eager" : "lazy")" decoding="async" />
+                    @if (!string.IsNullOrEmpty(photo.Caption))
+                    {
+                        <figcaption>@photo.Caption</figcaption>
+                    }
+                    <span class="hc-slide-n" aria-hidden="true">@(i + 1) / @Photos.Count</span>
+                </figure>
+            }
+        </div>
+        @if (Photos.Count > 1)
+        {
+            <button type="button" class="hc-carousel-btn prev" data-carousel="-1" aria-label="Previous photo">‹</button>
+            <button type="button" class="hc-carousel-btn next" data-carousel="1" aria-label="Next photo">›</button>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PhotoView> Photos { get; set; } = [];
+}

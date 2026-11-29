@@ -464,6 +464,61 @@ namespace HouseChat.Data.Migrations
                     b.ToTable("place_officials", (string)null);
                 });
 
+            modelBuilder.Entity("HouseChat.Domain.PlacePhoto", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AddedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("added_by_id");
+
+                    b.Property<string>("Caption")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("caption");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("PlaceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("place_id");
+
+                    b.Property<int>("Sort")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_place_photos");
+
+                    b.HasIndex("AddedById")
+                        .HasDatabaseName("ix_place_photos_added_by_id");
+
+                    b.HasIndex("PlaceId", "Sort")
+                        .HasDatabaseName("ix_place_photos_place_id_sort");
+
+                    b.ToTable("place_photos", (string)null);
+                });
+
             modelBuilder.Entity("HouseChat.Domain.Post", b =>
                 {
                     b.Property<long>("Id")
@@ -825,6 +880,22 @@ namespace HouseChat.Data.Migrations
                         .HasConstraintName("fk_place_officials_users_verified_by_id");
                 });
 
+            modelBuilder.Entity("HouseChat.Domain.PlacePhoto", b =>
+                {
+                    b.HasOne("HouseChat.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("AddedById")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_place_photos_users_added_by_id");
+
+                    b.HasOne("HouseChat.Domain.Place", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_place_photos_places_place_id");
+                });
+
             modelBuilder.Entity("HouseChat.Domain.Post", b =>
                 {
                     b.HasOne("HouseChat.Domain.Post", null)
@@ -910,6 +981,8 @@ namespace HouseChat.Data.Migrations
             modelBuilder.Entity("HouseChat.Domain.Place", b =>
                 {
                     b.Navigation("Facts");
+
+                    b.Navigation("Photos");
 
                     b.Navigation("Threads");
                 });

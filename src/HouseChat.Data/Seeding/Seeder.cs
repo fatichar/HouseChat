@@ -39,8 +39,11 @@ public sealed class SeedProject
     public DateOnly? AsOf { get; init; }
     /// <summary>group → (label → value), in display order.</summary>
     public Dictionary<string, Dictionary<string, string>> Facts { get; init; } = [];
+    public List<SeedPhoto> Photos { get; init; } = [];
     public List<SeedUnit> Units { get; init; } = [];
 }
+
+public sealed record SeedPhoto(string Url, string Caption = "");
 
 public sealed class SeedUnit
 {
@@ -50,6 +53,7 @@ public sealed class SeedUnit
     public required string Unit { get; init; }
     public string? Config { get; init; }
     public Dictionary<string, Dictionary<string, string>> Facts { get; init; } = [];
+    public List<SeedPhoto> Photos { get; init; } = [];
 }
 
 public sealed record SeedMember(string User, string Place, MembershipRole Role);
@@ -70,7 +74,7 @@ public sealed class SeedPost
     public List<SeedPost> Replies { get; init; } = [];
 }
 
-public sealed record SeedResult(int Places, int Facts, int Posts);
+public sealed record SeedResult(int Places, int Facts, int Posts, int Photos = 0);
 
 /// <summary>Applies seed files. Safe to run on every start: existing rows are left alone.</summary>
 public static class Seeder
@@ -97,7 +101,7 @@ public static class Seeder
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(seed);
-        int newPlaces = 0, newFacts = 0, newPosts = 0;
+        int newPlaces = 0, newFacts = 0, newPosts = 0, newPhotos = 0;
 
         var localities = new Dictionary<string, Locality>(StringComparer.OrdinalIgnoreCase);
         foreach (var l in seed.Localities)
@@ -125,20 +129,21 @@ public static class Seeder
             var asOf = p.AsOf is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : now;
 
             var candidate = Place.NewProject(p.Name, locality, p.Rera, p.Builder, p.Status, p.Possession, p.Config, p.Source);
-            var project = await db.Places.Include(x => x.Facts).SingleOrDefaultAsync(x => x.CanonicalKey == candidate.CanonicalKey, ct);
+            var project = await db.Places.Include(x => x.Facts).Include(x => x.Photos).SingleOrDefaultAsync(x => x.CanonicalKey == candidate.CanonicalKey, ct);
             if (project is null)
             {
                 db.Places.Add(project = candidate);
                 newPlaces++;
             }
             newFacts += AddFacts(project, p.Facts, p.Source, p.SourceUrl, asOf);
+            newPhotos += AddPhotos(project, p.Photos, p.Source);
             await db.SaveChangesAsync(ct);
             places[p.Key] = project;
 
             foreach (var u in p.Units)
             {
                 var unitCandidate = Place.NewUnit(project, u.Tower, u.Unit, config: u.Config);
-                var unit = await db.Places.Include(x => x.Facts).SingleOrDefaultAsync(x => x.CanonicalKey == unitCandidate.CanonicalKey, ct);
+                var unit = await db.Places.Include(x => x.Facts).Include(x => x.Photos).SingleOrDefaultAsync(x => x.CanonicalKey == unitCandidate.CanonicalKey, ct);
                 if (unit is null)
                 {
                     db.Places.Add(unit = unitCandidate);
@@ -146,6 +151,7 @@ public static class Seeder
                     newPlaces++;
                 }
                 newFacts += AddFacts(unit, u.Facts, p.Source, p.SourceUrl, asOf);
+                newPhotos += AddPhotos(unit, u.Photos, p.Source);
                 places[$"{p.Key}/{u.Key}"] = unit;
             }
             await db.SaveChangesAsync(ct);
@@ -205,7 +211,7 @@ public static class Seeder
             await db.SaveChangesAsync(ct);
         }
 
-        return new SeedResult(newPlaces, newFacts, newPosts);
+        return new SeedResult(newPlaces, newFacts, newPosts, newPhotos);
 
         Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId) => new()
         {
@@ -224,6 +230,18 @@ public static class Seeder
             foreach (var h in sp.Helpful) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Helpful });
             foreach (var h in sp.Joined) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Join });
         }
+    }
+
+    private static int AddPhotos(Place place, List<SeedPhoto> photos, PlaceSource source)
+    {
+        var added = 0;
+        foreach (var photo in photos)
+        {
+            if (place.Photos.Any(x => x.Url == photo.Url)) continue;
+            place.Photos.Add(new PlacePhoto { Url = photo.Url, Caption = photo.Caption, Sort = place.Photos.Count, Source = source });
+            added++;
+        }
+        return added;
     }
 
     private static int AddFacts(Place place, Dictionary<string, Dictionary<string, string>> facts, PlaceSource source, string? url, DateTimeOffset asOf)

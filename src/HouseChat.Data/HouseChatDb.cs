@@ -9,6 +9,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<Locality> Localities => Set<Locality>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceFact> PlaceFacts => Set<PlaceFact>();
+    public DbSet<PlacePhoto> PlacePhotos => Set<PlacePhoto>();
     public DbSet<PlaceAlias> PlaceAliases => Set<PlaceAlias>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<PlaceOfficial> PlaceOfficials => Set<PlaceOfficial>();
@@ -87,6 +88,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Threads).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Facts).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Photos).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
 
             e.ToTable(t => t.HasCheckConstraint("ck_places_unit_has_parent",
                 "kind = 'Project' OR unit_no_private IS NULL OR parent_id IS NOT NULL"));
@@ -97,6 +99,14 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasIndex(x => new { x.PlaceId, x.Group, x.Key, x.Source }).IsUnique();
             e.Property(x => x.Group).HasMaxLength(40);
             e.Property(x => x.Key).HasMaxLength(80);
+        });
+
+        b.Entity<PlacePhoto>(e =>
+        {
+            e.HasIndex(x => new { x.PlaceId, x.Sort });
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.Caption).HasMaxLength(120);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AddedById).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<PlaceAlias>(e =>
