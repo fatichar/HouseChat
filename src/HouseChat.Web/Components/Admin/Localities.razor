@@ -1,0 +1,46 @@
+@page "/admin/localities"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<PageTitle>Localities · Console · HouseChat</PageTitle>
+
+<div class="hc-admin-head"><h1>Localities</h1></div>
+<p class="hc-muted hc-small">Cities in the city picker come from here. A locality's web address is made from its name and can't be changed later.</p>
+
+<section class="hc-admin-card">
+    <h2>Add a locality</h2>
+    <div class="hc-admin-row">
+        <input @bind="_name" placeholder="Upper Kharadi" aria-label="Locality name" />
+        <input @bind="_city" placeholder="Pune" aria-label="City" class="hc-admin-narrow" />
+        <button type="button" class="hc-admin-primary" @onclick="AddAsync">Add</button>
+    </div>
+    @if (_error is not null) { <p class="hc-admin-error">@_error</p> }
+</section>
+
+<table class="hc-admin-table">
+    <thead><tr><th>Locality</th><th>City</th><th>Address</th><th>Projects</th></tr></thead>
+    <tbody>
+        @foreach (var l in _rows)
+        {
+            <tr><td>@l.Name</td><td>@l.City</td><td>@l.Slug</td><td><a href="/admin?loc=@l.Id">@l.Projects</a></td></tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<LocalityRow> _rows = [];
+    private string _name = "", _city = "Pune";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => _rows = await Admin.ListLocalitiesAsync();
+
+    private async Task AddAsync()
+    {
+        _error = await Admin.AddLocalityAsync(_name, _city);
+        if (_error is null)
+        {
+            _name = "";
+            _rows = await Admin.ListLocalitiesAsync();
+        }
+    }
+}

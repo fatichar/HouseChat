@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+@layout HouseChat.Ui.Layout.AppLayout
+
+<header class="hc-bar">
+    <div class="hc-wrap hc-wrap-wide hc-bar-in">
+        <span class="hc-bar-left">
+            <a href="/" class="hc-brand">HouseChat</a>
+            <span class="hc-admin-tag">Console</span>
+        </span>
+        <HouseChat.Ui.Components.AccountMenu />
+    </div>
+</header>
+
+<div class="hc-wrap hc-wrap-wide hc-admin">
+    <nav class="hc-admin-nav" aria-label="Console">
+        <NavLink href="/admin" Match="NavLinkMatch.All">Places</NavLink>
+        <NavLink href="/admin/projects/new">Add project</NavLink>
+        <NavLink href="/admin/localities">Localities</NavLink>
+        <NavLink href="/admin/builders">Builders</NavLink>
+        <NavLink href="/admin/featured">Featured</NavLink>
+        <NavLink href="/admin/import">Import</NavLink>
+    </nav>
+    <main class="hc-admin-main">
+        @Body
+    </main>
+</div>

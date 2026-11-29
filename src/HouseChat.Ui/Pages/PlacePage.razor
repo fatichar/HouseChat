@@ -62,7 +62,8 @@
                             @switch (_section)
                             {
                                 case "details":
-                                    <FactSections Groups="p.Facts" OpenFirst="true" />
+                                    <Registrations Items="p.Registrations" />
+                                    <FactSections Groups="p.Facts" OpenFirst="@(p.Registrations is not { Count: > 1 })" />
                                     <BuildingFacts Place="p" />
                                     <Attribution Place="p" />
                                     break;

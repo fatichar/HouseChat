@@ -1,0 +1,348 @@
+@page "/admin/projects/new"
+@page "/admin/projects/{Id:long}"
+@rendermode InteractiveServer
+@inject AdminService Admin
+@inject ReraLookup Rera
+@inject MediaStore Media
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "Add project" : _form.Name) · Console · HouseChat</PageTitle>
+
+@if (_loading)
+{
+    <p class="hc-muted">Loading…</p>
+}
+else if (_notFound)
+{
+    <p>No project with that id. <a href="/admin">Back to projects</a></p>
+}
+else
+{
+    <div class="hc-admin-head">
+        <h1>@(Id is null ? "Add project" : _form.Name)</h1>
+        @if (_slug is not null)
+        {
+            <a href="@Fmt.PlaceUrl(_slug)" target="_blank" rel="noopener">View page ›</a>
+        }
+    </div>
+
+    @if (_saved)
+    {
+        <p class="hc-admin-ok" role="status">Saved.</p>
+    }
+    @if (_error is not null)
+    {
+        <p class="hc-admin-error" role="alert">
+            @_error
+            @if (_existingSlug is not null) { <a href="@Fmt.PlaceUrl(_existingSlug)" target="_blank" rel="noopener">Open that page ›</a> }
+        </p>
+    }
+
+    <section class="hc-admin-card">
+        <h2>RERA registrations</h2>
+        <p class="hc-muted hc-small">One line per MahaRERA registration. Societies registered in phases (Project I, II…) are one project with several registrations. Leave empty if the RERA number isn't confirmed yet.</p>
+        @for (var i = 0; i < _form.Registrations.Count; i++)
+        {
+            var reg = _form.Registrations[i];
+            var index = i;
+            <div class="hc-admin-reg">
+                <div class="hc-admin-row">
+                    <input @bind="reg.ReraId" placeholder="P52100031802" aria-label="RERA number" />
+                    <button type="button" @onclick="() => LookUpAsync(index)" disabled="@_busy">Look up on MahaRERA</button>
+                    <button type="button" class="hc-admin-x" @onclick="() => _form.Registrations.RemoveAt(index)" aria-label="Remove registration">✕</button>
+                </div>
+                @if (!string.IsNullOrEmpty(reg.RegisteredName) || !string.IsNullOrEmpty(reg.Promoter))
+                {
+                    <p class="hc-admin-found">✓ @reg.RegisteredName · @reg.Promoter@(reg.Pincode is null ? "" : $" · {reg.Pincode}")
+                        @if (reg.SourceUrl is not null) { <a href="@reg.SourceUrl" target="_blank" rel="noopener">MahaRERA ›</a> }
+                    </p>
+                }
+            </div>
+        }
+        @if (_lookupNote is not null) { <p class="hc-admin-error">@_lookupNote</p> }
+        <button type="button" class="hc-admin-add" @onclick="() => _form.Registrations.Add(new RegistrationForm())">+ Add registration</button>
+    </section>
+
+    <section class="hc-admin-card">
+        <h2>Project</h2>
+        <div class="hc-admin-grid">
+            <label>Display name
+                <input @bind="_form.Name" @bind:after="CheckSimilarAsync" placeholder="Gera's Planet of Joy" />
+            </label>
+            <label>Locality
+                <select @bind="_form.LocalityId" @bind:after="CheckSimilarAsync">
+                    <option value="0">Choose…</option>
+                    @foreach (var l in _localities)
+                    {
+                        <option value="@l.Id">@l.Name, @l.City</option>
+                    }
+                </select>
+            </label>
+            <label>Stage
+                <select @bind="_status">
+                    <option value="">Not known</option>
+                    <option value="@PlaceStatus.UnderConstruction">Under construction</option>
+                    <option value="@PlaceStatus.Ready">Ready to move</option>
+                    <option value="@PlaceStatus.Occupied">Occupied</option>
+                </select>
+            </label>
+            <label>Possession (RERA date)
+                <input type="date" @bind="_form.Possession" />
+            </label>
+            <label>Configurations
+                <input @bind="_form.Config" placeholder="2, 3 BHK" />
+            </label>
+        </div>
+        @if (_localities.Count == 0)
+        {
+            <p class="hc-admin-error">There are no localities yet. <a href="/admin/localities">Add one first ›</a></p>
+        }
+        @foreach (var s in _similar)
+        {
+            <p class="hc-admin-warn">Looks like an existing page: <a href="/admin/projects/@s.Id">@s.Name</a> (@s.Locality). If it's the same place, edit that one instead.</p>
+        }
+    </section>
+
+    <section class="hc-admin-card">
+        <h2>Builders</h2>
+        <p class="hc-muted hc-small">Lead builder first. Partners can have a role, e.g. "JV partner".</p>
+        <datalist id="hc-builder-suggestions">
+            @foreach (var b in _builderSuggestions) { <option value="@b"></option> }
+        </datalist>
+        @for (var i = 0; i < _form.Builders.Count; i++)
+        {
+            var b = _form.Builders[i];
+            var index = i;
+            <div class="hc-admin-row">
+                <input @bind="b.Name" @bind:event="oninput" @bind:after="() => SuggestBuildersAsync(b.Name)" list="hc-builder-suggestions" placeholder="Builder name" aria-label="Builder name" />
+                <input @bind="b.Role" placeholder="Role (optional)" aria-label="Role" class="hc-admin-narrow" />
+                <button type="button" @onclick="() => Move(_form.Builders, index, -1)" disabled="@(index == 0)" aria-label="Move up">↑</button>
+                <button type="button" class="hc-admin-x" @onclick="() => _form.Builders.RemoveAt(index)" aria-label="Remove builder">✕</button>
+            </div>
+        }
+        <button type="button" class="hc-admin-add" @onclick="() => _form.Builders.Add(new BuilderForm())">+ Add builder</button>
+    </section>
+
+    <section class="hc-admin-card">
+        <h2>Details</h2>
+        <p class="hc-muted hc-small">Each fact shows its source. "MahaRERA" facts need the link you copied them from; use "Other" for brochures, site visits and the like.</p>
+        @for (var i = 0; i < _form.Facts.Count; i++)
+        {
+            var f = _form.Facts[i];
+            var index = i;
+            <div class="hc-admin-row hc-admin-fact">
+                <select @bind="f.Group" aria-label="Group">
+                    @foreach (var g in FactGroups.Order.Where(g => g != FactGroups.Home)) { <option value="@g">@g</option> }
+                </select>
+                <input @bind="f.Key" placeholder="e.g. Towers" aria-label="Label" />
+                <input @bind="f.Value" placeholder="e.g. 13" aria-label="Value" />
+                <select @bind="f.Source" aria-label="Source">
+                    <option value="@PlaceSource.Rera">MahaRERA</option>
+                    <option value="@PlaceSource.User">Other</option>
+                </select>
+                <input @bind="f.SourceUrl" placeholder="Source link" aria-label="Source link" />
+                <button type="button" class="hc-admin-x" @onclick="() => _form.Facts.RemoveAt(index)" aria-label="Remove fact">✕</button>
+            </div>
+        }
+        <button type="button" class="hc-admin-add" @onclick="() => _form.Facts.Add(new FactForm())">+ Add fact</button>
+        <button type="button" class="hc-admin-add" @onclick="AddCommonFacts">+ Common facts</button>
+    </section>
+
+    <div class="hc-admin-actions">
+        <button type="button" class="hc-admin-primary" @onclick="SaveAsync" disabled="@_busy">@(Id is null ? "Create project" : "Save changes")</button>
+        <a href="/admin">Cancel</a>
+    </div>
+
+    @if (Id is not null)
+    {
+        <section class="hc-admin-card">
+            <h2>Photos</h2>
+            <p class="hc-muted hc-small">JPEG or PNG, up to 5 MB. Location data is removed on upload. Use your own photos or ones you have permission to use; builders' brochure images are usually copyrighted.</p>
+            <div class="hc-admin-photos">
+                @foreach (var p in _photos)
+                {
+                    <figure>
+                        <img src="@p.Url" alt="" />
+                        <input value="@p.Caption" @onchange="@(e => UpdatePhotoAsync(p.Id, e.Value?.ToString() ?? string.Empty, null))" placeholder="Caption" aria-label="Caption" />
+                        <div class="hc-admin-row">
+                            <button type="button" @onclick="() => UpdatePhotoAsync(p.Id, p.Caption, -1)" aria-label="Move earlier">←</button>
+                            <button type="button" @onclick="() => UpdatePhotoAsync(p.Id, p.Caption, 1)" aria-label="Move later">→</button>
+                            <button type="button" class="hc-admin-x" @onclick="() => DeletePhotoAsync(p.Id)" aria-label="Delete photo">✕</button>
+                        </div>
+                    </figure>
+                }
+            </div>
+            <div class="hc-admin-row">
+                <InputFile OnChange="UploadAsync" accept="image/jpeg,image/png" multiple />
+                <input @bind="_newCaption" placeholder="Caption for the next upload" aria-label="Caption for upload" />
+            </div>
+            @if (_photoNote is not null) { <p class="hc-admin-error">@_photoNote</p> }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public long? Id { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private ProjectForm _form = new();
+    private List<LocalityRow> _localities = [];
+    private List<SimilarPlace> _similar = [];
+    private List<string> _builderSuggestions = [];
+    private List<PhotoRow> _photos = [];
+    private string? _slug, _error, _existingSlug, _lookupNote, _photoNote;
+    private string _newCaption = "";
+    private bool _loading = true, _notFound, _busy, _saved;
+
+    private string _status
+    {
+        get => _form.Status?.ToString() ?? "";
+        set => _form.Status = Enum.TryParse<PlaceStatus>(value, out var s) ? s : null;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _localities = await Admin.ListLocalitiesAsync();
+        if (Id is { } id)
+        {
+            var form = await Admin.GetProjectAsync(id);
+            if (form is null) { _notFound = true; _loading = false; return; }
+            _form = form;
+            _photos = await Admin.ListPhotosAsync(id);
+            _slug = (await Admin.ListPlacesAsync(null, null)).FirstOrDefault(r => r.Id == id)?.Slug;
+        }
+        else
+        {
+            _form = new ProjectForm { Registrations = [new RegistrationForm()], Builders = [new BuilderForm()] };
+            if (_localities.Count == 1) _form.LocalityId = _localities[0].Id;
+        }
+        _loading = false;
+    }
+
+    private async Task LookUpAsync(int index)
+    {
+        var reg = _form.Registrations[index];
+        _lookupNote = null;
+        _busy = true;
+        try
+        {
+            var found = await Rera.FindAsync(reg.ReraId);
+            if (found is null)
+            {
+                _lookupNote = $"MahaRERA's public list has no project {reg.ReraId}. Check the number.";
+                return;
+            }
+            reg.ReraId = found.ReraId;
+            reg.RegisteredName = found.Name;
+            reg.Promoter = found.Promoter;
+            reg.Pincode = found.Pincode;
+            reg.SourceUrl = found.DetailsUrl;
+            // First lookup on a new project: offer the registry's names as a starting point.
+            if (string.IsNullOrWhiteSpace(_form.Name)) _form.Name = Names.Nice(found.Name);
+            if (_form.Builders.All(b => string.IsNullOrWhiteSpace(b.Name)))
+                _form.Builders = [new BuilderForm { Name = Names.Nice(found.Promoter) }];
+            await CheckSimilarAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _lookupNote = "MahaRERA couldn't be reached. Try again in a minute, or fill the details in by hand.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CheckSimilarAsync()
+    {
+        _saved = false;
+        _similar = _form.LocalityId == 0 ? [] : await Admin.FindSimilarAsync(_form.Name, _form.LocalityId, Id);
+    }
+
+    private async Task SuggestBuildersAsync(string text) => _builderSuggestions = await Admin.SuggestBuildersAsync(text);
+
+    private static void Move<T>(List<T> list, int index, int delta)
+    {
+        var j = index + delta;
+        if (j < 0 || j >= list.Count) return;
+        (list[index], list[j]) = (list[j], list[index]);
+    }
+
+    private void AddCommonFacts()
+    {
+        var url = _form.Registrations.FirstOrDefault(r => r.SourceUrl is not null)?.SourceUrl;
+        foreach (var (group, key) in new[]
+                 {
+                     (FactGroups.Overview, "Towers"), (FactGroups.Overview, "Units"), (FactGroups.Overview, "Land area"),
+                     (FactGroups.Construction, FactGroups.WorkDoneKey), (FactGroups.Construction, "Proposed completion"),
+                     (FactGroups.Construction, FactGroups.RevisedCompletionKey),
+                 })
+        {
+            if (_form.Facts.Any(f => f.Group == group && f.Key == key)) continue;
+            _form.Facts.Add(new FactForm { Group = group, Key = key, Source = url is null ? PlaceSource.User : PlaceSource.Rera, SourceUrl = url });
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = _existingSlug = null;
+        _saved = false;
+        try
+        {
+            var result = await Admin.SaveProjectAsync(_form);
+            if (!result.Ok)
+            {
+                _error = result.Error;
+                _existingSlug = result.ExistingSlug;
+                return;
+            }
+            if (Id is null)
+            {
+                Nav.NavigateTo($"/admin/projects/{result.Id}");
+                return;
+            }
+            _slug = result.Slug;
+            _saved = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _photoNote = null;
+        long? userId = null;
+        if (AuthState is not null && long.TryParse((await AuthState).User.FindFirst(HcClaims.UserId)?.Value, out var uid)) userId = uid;
+        foreach (var file in e.GetMultipleFiles(10))
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream(MediaStore.MaxBytes);
+                var url = await Media.SaveAsync(stream);
+                await Admin.AddPhotoAsync(Id!.Value, url, _newCaption, userId);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException)
+            {
+                _photoNote = $"{file.Name}: {ex.Message}";
+            }
+        }
+        _newCaption = "";
+        _photos = await Admin.ListPhotosAsync(Id!.Value);
+    }
+
+    private async Task UpdatePhotoAsync(long photoId, string caption, int? move)
+    {
+        await Admin.UpdatePhotoAsync(photoId, caption, move);
+        _photos = await Admin.ListPhotosAsync(Id!.Value);
+    }
+
+    private async Task DeletePhotoAsync(long photoId)
+    {
+        await Admin.DeletePhotoAsync(photoId);
+        _photos = await Admin.ListPhotosAsync(Id!.Value);
+    }
+}

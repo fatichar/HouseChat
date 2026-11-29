@@ -60,12 +60,35 @@
                 {
                     <span class="hc-tag @(Place.Status == PlaceStatus.UnderConstruction ? "hc-tag-status" : "hc-tag-ready")">@Fmt.Status(Place.Status)</span>
                 }
-                @if (Place.ReraId is not null)
+                @if (Place.Registrations is { Count: > 1 } regs)
                 {
-                    <span class="hc-tag hc-tag-rera">RERA @Place.ReraId@(Place.Verified ? " ✓" : "")</span>
+                    @* Big societies register each phase separately; all of them are this one page. *@
+                    <a class="hc-tag hc-tag-rera" href="@Fmt.SectionUrl(Place.Slug, "details")">RERA ✓ · @regs.Count phases ›</a>
+                }
+                else if (Place.ReraId is not null)
+                {
+                    @if (ReraUrl is { } url)
+                    {
+                        <a class="hc-tag hc-tag-rera" href="@url" target="_blank" rel="noopener">RERA @Place.ReraId@(Place.Verified ? " ✓" : "") · View on MahaRERA ›</a>
+                    }
+                    else
+                    {
+                        <span class="hc-tag hc-tag-rera">RERA @Place.ReraId@(Place.Verified ? " ✓" : "")</span>
+                    }
+                }
+                else if (Place.Kind == PlaceKind.Project)
+                {
+                    <span class="hc-tag hc-tag-link" title="A moderator links the RERA number once it's confirmed">RERA not linked yet</span>
                 }
             }
         </div>
+        @if (!HasNumbers)
+        {
+            @* Registry-only pages (MahaRERA list data) have no dates yet: say so instead of a row of dashes. *@
+            <p class="hc-note">Possession date and construction progress aren't on HouseChat yet@(ReraUrl is null ? "." : " — MahaRERA has them.")</p>
+        }
+        else
+        {
         <div class="hc-tiles">
             <div><strong>@(Place.Possession is { } d ? Fmt.ShortMonth(d) : "—")</strong><span>Possession</span></div>
             @if (Place.Kind == PlaceKind.Project)
@@ -81,6 +104,7 @@
                 <span>@(Place.ReviewCount == 0 ? "No reviews" : $"{Place.ReviewCount} {(Place.ReviewCount == 1 ? "review" : "reviews")}")</span>
             </div>
         </div>
+        }
         @foreach (var official in Place.Officials)
         {
             <p class="hc-responds">✓ @Fmt.Responds(official)</p>
@@ -95,5 +119,13 @@
     [Parameter] public bool Heading { get; set; }
     /// <summary>Shows a back button on the cover (phone landing view).</summary>
     [Parameter] public string? BackHref { get; set; }
+
+    /// <summary>The project's MahaRERA page, from the source link on its registry facts (a flat uses its project's facts if it has none).</summary>
+    private string? ReraUrl =>
+        Place.Registrations?.FirstOrDefault(r => r.SourceUrl is not null)?.SourceUrl
+        ?? Place.Facts.SelectMany(g => g.Facts).FirstOrDefault(f => f.Source == PlaceSource.Rera && f.SourceUrl is not null)?.SourceUrl;
+
+    /// <summary>Whether the tiles row would show anything but dashes.</summary>
+    private bool HasNumbers => Place.Kind == PlaceKind.Property || Place.Possession is not null || Place.WorkDone is not null || Place.ReviewCount > 0;
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

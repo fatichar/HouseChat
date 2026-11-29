@@ -16,7 +16,7 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129183612_Builders";
+    public override string LastMigrationId => "20261129195455_ProjectRegistrations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -732,6 +732,66 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.ToTable("project_builders");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.ProjectRegistration", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("AsOf")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("as_of");
+
+                b.Property<string>("Pincode")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("pincode");
+
+                b.Property<long>("PlaceId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("place_id");
+
+                b.Property<string>("Promoter")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("promoter");
+
+                b.Property<string>("RegisteredName")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("registered_name");
+
+                b.Property<string>("ReraId")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("rera_id");
+
+                b.Property<int>("Sort")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort");
+
+                b.Property<string>("SourceUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("source_url");
+
+                b.HasKey("Id")
+                    .HasName("pk_project_registrations");
+
+                b.HasIndex("PlaceId")
+                    .HasDatabaseName("ix_project_registrations_place_id");
+
+                b.HasIndex("ReraId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_project_registrations_rera_id");
+
+                b.ToTable("project_registrations");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Reaction", b =>
             {
                 b.Property<long>("PostId")
@@ -1096,6 +1156,16 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.Navigation("Builder");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.ProjectRegistration", b =>
+            {
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany("Registrations")
+                    .HasForeignKey("PlaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_registrations_places_place_id");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Reaction", b =>
             {
                 b.HasOne("HouseChat.Domain.Post", null)
@@ -1155,6 +1225,8 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.Navigation("Facts");
 
                 b.Navigation("Photos");
+
+                b.Navigation("Registrations");
 
                 b.Navigation("Threads");
             });

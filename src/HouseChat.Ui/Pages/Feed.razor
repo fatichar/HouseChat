@@ -12,7 +12,7 @@
                 <CityPicker Cities="_cities" Current="@_city" Href="CityUrl" />
             }
         </span>
-        <span class="hc-bar-note">Read-only preview</span>
+        <AccountMenu />
     </div>
 </header>
 
@@ -70,7 +70,19 @@ else if (_page.Items.Count == 0)
         }
         else
         {
-            <p>@(_kind == FeedKind.Homes ? "No homes match these filters yet." : "No projects match these filters yet.")</p>
+            @if (_status == StatusFilter.Any && string.IsNullOrEmpty(L))
+            {
+                <p><strong>@(_kind == FeedKind.Homes ? "No homes have pages yet." : $"We're adding {(_city.Length > 0 ? _city : "Pune")}'s registered projects.")</strong></p>
+                <p class="hc-muted">@(_kind == FeedKind.Homes ? "Homes get a page when a member adds their flat. That opens with sign-in, soon." : "Kharadi comes first. Check back soon.")</p>
+            }
+            else
+            {
+                <p>@(_kind == FeedKind.Homes ? "No homes match these filters yet." : "No projects match these filters yet.")</p>
+                @if (_status != StatusFilter.Any)
+                {
+                    <p class="hc-muted">Some projects don't have their stage on HouseChat yet, so they only show under "Any stage".</p>
+                }
+            }
         }
     </section>
 }

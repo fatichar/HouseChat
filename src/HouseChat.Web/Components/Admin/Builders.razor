@@ -1,0 +1,55 @@
+@page "/admin/builders"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<PageTitle>Builders · Console · HouseChat</PageTitle>
+
+<div class="hc-admin-head"><h1>Builders</h1></div>
+<p class="hc-muted hc-small">Builders are created when you add them to a project. Rename one here to tidy its display name; merging duplicates comes with the moderation tools.</p>
+
+<table class="hc-admin-table">
+    <thead><tr><th>Builder</th><th>Projects</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var b in _rows)
+        {
+            <tr>
+                <td>
+                    @if (_editing == b.Id)
+                    {
+                        <span class="hc-admin-row">
+                            <input @bind="_newName" aria-label="New name" />
+                            <button type="button" class="hc-admin-primary" @onclick="() => RenameAsync(b.Id)">Save</button>
+                            <button type="button" @onclick="() => _editing = null">Cancel</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <a href="@Fmt.BuilderUrl(b.Slug)" target="_blank" rel="noopener">@b.Name</a>
+                    }
+                </td>
+                <td>@b.Projects</td>
+                <td>@if (_editing != b.Id) { <button type="button" @onclick="() => { _editing = b.Id; _newName = b.Name; _error = null; }">Rename</button> }</td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (_error is not null) { <p class="hc-admin-error">@_error</p> }
+
+@code {
+    private List<BuilderRow> _rows = [];
+    private long? _editing;
+    private string _newName = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => _rows = await Admin.ListBuildersAsync();
+
+    private async Task RenameAsync(long id)
+    {
+        _error = await Admin.RenameBuilderAsync(id, _newName);
+        if (_error is null)
+        {
+            _editing = null;
+            _rows = await Admin.ListBuildersAsync();
+        }
+    }
+}

@@ -28,6 +28,8 @@ dotnet run --project src/HouseChat.Web --launch-profile http
 
 Open http://localhost:5224. In Development the app applies migrations on startup and loads
 `src/HouseChat.Web/seed/sample-pune.json`, a made-up sample set (a banner on every page says so).
+The moderator console is at http://localhost:5224/admin; in Development the sign-in page offers
+"sign in as a test moderator", so no Firebase project is needed.
 Seeding is idempotent; to start over, drop the database volume with `docker compose down -v`.
 The container's Postgres listens on **localhost:5433** so it doesn't clash with a local Postgres install
 (override with `POSTGRES_HOST_PORT`).
@@ -68,6 +70,24 @@ persistent volumes. The rollout stops the app and writes a database backup under
 `/opt/housechat/backups` before applying pending migrations. A failed rollout
 after migration requires an operator to review schema compatibility before
 restoring an earlier release.
+
+### Sign-in and moderators
+
+Sign-in uses the Firebase project `housechat-c0493`; its web config (public values) is in
+`src/HouseChat.Web/appsettings.json`. In the Firebase console, Google must be enabled under
+Authentication > Sign-in method, and `housechat.in` listed under Authentication > Settings >
+Authorized domains.
+
+Set `MODERATOR_EMAIL_1` (and `_2`) in `/opt/housechat/.env` to the Google accounts allowed into
+`/admin`, then redeploy. Never commit them.
+
+Uploaded photos live in the `media` volume, next to `pgdata` and `keys`.
+
+### Real data
+
+Places are entered in the console at `/admin`, or imported there from a JSON file (Import, or
+`POST /api/admin/import` with a moderator's cookie). Real data is never committed; the first
+collection is in `local-data/` (git-ignored).
 
 Host Nginx proxies to `127.0.0.1:5082` with WebSocket support. The two Nginx
 files in `deploy/` cover the Certbot webroot and the TLS proxy for

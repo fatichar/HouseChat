@@ -15,8 +15,8 @@ RUN dotnet publish src/HouseChat.Web/HouseChat.Web.csproj -c Release -o /out/web
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS web
 WORKDIR /app
 COPY --from=build /out/web .
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys \
- && chown "$APP_UID" /home/app/.aspnet/DataProtection-Keys
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys /home/app/media \
+ && chown "$APP_UID" /home/app/.aspnet/DataProtection-Keys /home/app/media
 USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080

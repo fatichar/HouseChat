@@ -85,6 +85,14 @@ public class CanonicalKeyTests
         Assert.Throws<ArgumentException>(() => CanonicalKeys.Builder(" - "));
     }
 
+    [Theory]
+    [InlineData("Riverstone Heights", "kharadi", "riverstone-heights-kharadi")]
+    [InlineData("Ganga Altus Kharadi", "kharadi", "ganga-altus-kharadi")]
+    [InlineData("Palladio Kharadi Central Phase 2", "kharadi", "palladio-kharadi-central-phase-2")]
+    [InlineData("Kharadiwala Towers", "kharadi", "kharadiwala-towers-kharadi")]
+    public void Project_slug_adds_the_locality_only_when_the_name_lacks_it(string name, string locality, string slug) =>
+        Assert.Equal(slug, Place.ProjectSlug(name, locality));
+
     [Fact]
     public void Project_factory_sets_key_slug_and_fixed_threads()
     {

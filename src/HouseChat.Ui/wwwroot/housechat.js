@@ -60,4 +60,41 @@
             window.Blazor.navigateTo(replace.getAttribute('href'), { replaceHistoryEntry: true });
         }
     }, true);
+
+    // 5. Sign in with Google (the /signin page). Firebase signs in in the browser; the server only
+    //    receives the resulting ID token, verifies it and sets its own cookie. The Firebase SDK is
+    //    loaded only on this page, and only when the button is clicked.
+    var FIREBASE = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    document.addEventListener('click', async function (e) {
+        var btn = e.target.closest('#hc-google-signin');
+        if (!btn) return;
+        var error = document.querySelector('.hc-signin-error');
+        btn.disabled = true;
+        if (error) error.hidden = true;
+        try {
+            var app = await import(FIREBASE + 'firebase-app.js');
+            var auth = await import(FIREBASE + 'firebase-auth.js');
+            var fb = app.getApps().length ? app.getApp() : app.initializeApp({
+                apiKey: btn.dataset.apiKey, authDomain: btn.dataset.authDomain, projectId: btn.dataset.projectId,
+            });
+            var cred = await auth.signInWithPopup(auth.getAuth(fb), new auth.GoogleAuthProvider());
+            var token = await cred.user.getIdToken();
+            var res = await fetch('/auth/session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-HouseChat': '1' },
+                body: JSON.stringify({ idToken: token }),
+            });
+            if (!res.ok) throw new Error('The server could not verify the sign-in (' + res.status + ').');
+            await auth.signOut(auth.getAuth(fb)); // the server cookie is the session from here on
+            location.assign(btn.dataset.return || '/');
+        } catch (err) {
+            if (error) {
+                error.textContent = err && err.code === 'auth/popup-closed-by-user'
+                    ? 'The sign-in window was closed. Try again.'
+                    : 'Sign-in didn’t work. ' + (err && err.message ? err.message : '');
+                error.hidden = false;
+            }
+            btn.disabled = false;
+        }
+    });
 })();

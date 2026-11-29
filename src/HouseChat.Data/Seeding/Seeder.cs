@@ -34,6 +34,8 @@ public sealed class SeedProject
     /// <summary>Shorthand for a single builder; use Builders for joint ventures.</summary>
     public string? Builder { get; init; }
     public List<SeedBuilderLink> Builders { get; init; } = [];
+    /// <summary>Further phases registered separately with MahaRERA, if any.</summary>
+    public List<SeedRegistration> Registrations { get; init; } = [];
     public PlaceStatus? Status { get; init; }
     public DateOnly? Possession { get; init; }
     public string? Config { get; init; }
@@ -49,6 +51,9 @@ public sealed class SeedProject
 }
 
 public sealed record SeedPhoto(string Url, string Caption = "");
+
+/// <summary>An extra RERA registration (phase) of a project, beyond its main "rera".</summary>
+public sealed record SeedRegistration(string Rera, string? Name = null, string? Promoter = null, string? Pincode = null, string? SourceUrl = null);
 
 /// <summary>A builder on a project. Role is optional ("JV partner"); the first listed is the lead.</summary>
 public sealed record SeedBuilderLink(string Name, string? Role = null);
@@ -148,6 +153,22 @@ public static class Seeder
             newFacts += AddFacts(project, p.Facts, p.Source, p.SourceUrl, asOf);
             newPhotos += AddPhotos(project, p.Photos, p.Source);
             project.FeaturedRank ??= p.Featured;
+            if (p.Source == PlaceSource.Rera && !string.IsNullOrWhiteSpace(p.Rera))
+            {
+                var regs = await db.ProjectRegistrations.Where(r => r.PlaceId == project.Id).ToListAsync(ct);
+                if (project.Id == 0 || regs.Count == 0)
+                {
+                    // Prefer the registry's exact wording when the file records it.
+                    string? Legal(string key) => p.Facts.TryGetValue(FactGroups.Legal, out var legal) && legal.TryGetValue(key, out var v) ? v : null;
+                    project.AddRegistration(p.Rera, Legal("Registered name") ?? p.Name, Legal("Promoter"), Legal("Pincode"), p.SourceUrl, asOf);
+                }
+            }
+            foreach (var r in p.Registrations)
+            {
+                var rera = Normalize.Rera(r.Rera);
+                if (!await db.ProjectRegistrations.AnyAsync(x => x.ReraId == rera, ct))
+                    project.AddRegistration(r.Rera, r.Name, r.Promoter, r.Pincode, r.SourceUrl, asOf);
+            }
             await LinkBuildersAsync(db, project, p, ct);
             await db.SaveChangesAsync(ct);
             places[p.Key] = project;

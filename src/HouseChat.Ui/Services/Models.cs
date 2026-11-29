@@ -124,7 +124,11 @@ public sealed record PlaceDetail(
     IReadOnlyList<ThreadSummary> Threads,
     IReadOnlyList<OfficialKind> Officials,
     IReadOnlyList<PhotoView>? Photos = null,
-    IReadOnlyList<BuilderRef>? Builders = null);
+    IReadOnlyList<BuilderRef>? Builders = null,
+    IReadOnlyList<RegistrationView>? Registrations = null);
+
+/// <summary>A project's MahaRERA registration (one per phase for big societies).</summary>
+public sealed record RegistrationView(string ReraId, string? RegisteredName, string? Promoter, string? SourceUrl);
 
 public sealed record PhotoView(string Url, string Caption, PlaceSource Source);
 

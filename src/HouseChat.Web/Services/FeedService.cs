@@ -42,7 +42,7 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
                 || p.Builders.Any(b => EF.Functions.ILike(b.Builder!.Name, like, "\\"))
                 || (p.Parent != null && p.Parent.Builders.Any(b => EF.Functions.ILike(b.Builder!.Name, like, "\\")))
                 || EF.Functions.ILike(p.Locality!.Name, like, "\\")
-                || (rera.Length >= 6 && p.ReraId == rera)
+                || (rera.Length >= 6 && (p.ReraId == rera || p.Registrations.Any(r => r.ReraId == rera)))
                 || HouseChatDb.Similarity(p.Name, search!) > FuzzyThreshold);
         }
 

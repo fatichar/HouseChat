@@ -102,6 +102,8 @@ places           id, kind ('project' | 'property'),
                  merged_into_id → places (nullable) -- set when merged away
 
 place_facts     place_id, group, key, value, source, as_of     -- grouped details
+project_registrations place_id, rera_id (unique), registered_name, promoter, pincode, source_url, sort   -- one per MahaRERA phase
+place_photos    place_id, url, caption, sort, source, added_by
 builders        id, name, slug (unique), canonical_key (unique), merged_into_id
 project_builders place_id, builder_id, sort (0 = lead), role ('JV partner', ...)   PK(place_id, builder_id)
 place_aliases   slug (unique) → place_id           -- old slugs redirect after merges/renames
@@ -253,13 +255,20 @@ Firebase is only the identity provider. Sessions and users stay in our own app a
      - If a CAPTCHA, login, or block appears, the job stops. It never tries to get around one.
    - **Optional:** email MahaRERA describing the use, to get written confirmation before scaling past Pune.
    - **Fallback:** curate the few hundred launch projects by hand from the same public pages.
+   - **Found 2026-11-30:** the search list (`maharera.maharashtra.gov.in/projects-search-result`, searchable by pincode) is public: RERA number, name, promoter, taluka, pincode, last-modified date. Each project's detail page (`maharerait.maharashtra.gov.in/public/project/view/{id}`: dates, % built, type, address) is behind a CAPTCHA, so the ingest cannot read it. The list's completion filters only work through the form (POST), not the URL.
+   - **Launch data (decided 2026-11-30):** list-only: registered name, RERA number, promoter, pincode and a "View on MahaRERA" link; stage and dates stay empty rather than guessed. Getting dates needs either MahaRERA's agreement (email) or a person passing the CAPTCHA while we read.
+   - **Real data is not source code (decided 2026-11-30).** Moderators enter places in the console (`/admin`) or import a JSON file there / through `POST /api/admin/import`; it lives only in the database. The first collection (6 Kharadi projects, Upper Kharadi, Gera's Planet of Joy with its 4 phases) is in `local-data/kharadi-rera.json`, which git ignores. Lodha Giardino and Lodha Estilo weren't found under those names in MahaRERA's Pune list; they're added without a RERA number until a moderator links it.
 2. **OpenStreetMap:** locality boundaries and project pins (ODbL, with attribution).
 3. **Users:** flats, plus corrections through "wrong info" reports.
 4. **Not used:** 99acres, MagicBricks, and other portals. Their terms forbid scraping, they block bots, and their data is the duplicated mess we're replacing.
 
-**Seed files.** Launch data and development data share one JSON format, loaded on start-up by `Seeder` and safe to re-run (`Seed:Files` in configuration).
-- `sample-pune.json` is made up: invented names, builders and people, RERA numbers starting `P000`, `source: Sample`. The layout shows a "Sample data" banner when `Seed:IsSample` is set. Development only.
-- The real launch file holds projects and facts only (no people or posts), each with `source: Rera`, `sourceUrl` and `asOf` taken from the MahaRERA page it was copied from.
+**Seed format.** One JSON format serves the made-up development sample (`seed/sample-pune.json`, loaded on start-up in Development only, with a "Sample data" banner) and the console's import of real data. Both are safe to re-run: existing rows are left alone. A real-data file holds localities, projects, phases (`registrations`) and facts only, never people or posts; each registry fact has `source: Rera` and the MahaRERA link it came from.
+
+**Moderator console** (`/admin`, moderators only):
+- Projects: create and edit; RERA registrations (one per phase) with **Look up on MahaRERA**, which reads the public search list (no CAPTCHA; one request per 3 s, cached a day) and pre-fills the registered name, promoter, pincode and link; builders lead first with roles; facts with their source; photos (JPEG/PNG, 5 MB, location metadata removed, stored on a server volume and served at `/media`).
+- The same identity rules as everywhere: an existing canonical key or a RERA number already on another page is refused with a link to that page; similar names in the same locality are flagged.
+- Localities (the city picker is built from them), builders (rename), featured order, JSON import.
+- API for scripts, same cookie and policy: `POST /api/admin/import`, `GET /api/admin/rera/{reraId}`.
 
 **Hook for first users:** "Every MahaRERA project in Kharadi, Wagholi, and Hinjewadi already has a page. Find yours and track possession, progress, and delays in one place, with other buyers."
 - Seed each launch project with its RERA facts, so no page is ever empty.
@@ -299,6 +308,10 @@ docker compose:
 |---|---|
 | Threads | Hybrid: fixed topics for projects, single thread for properties |
 | Photos | Carousel on every project and home page; photos allowed in chat messages and reviews |
+| Data entry | Real places are entered through the moderator console or its import, never committed as code |
+| Phases | One page per society; each MahaRERA registration (phase) is linked to it (`project_registrations`, RERA number UNIQUE) |
+| Moderators | Google sign-in through Firebase; moderators are the Google accounts listed in the server's settings |
+| Upper Kharadi | Its own locality next to Kharadi |
 | Discussion layout | Chat-first: full-screen topic chats with quoted replies; reviews stay as cards; three columns on desktop |
 | Offers / brokers | Not in MVP. Chat is the USP. |
 | Builder accounts | Only once there are enough users; verified once per builder, badge on all its projects (later) |

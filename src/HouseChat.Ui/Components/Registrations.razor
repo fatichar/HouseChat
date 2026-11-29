@@ -1,0 +1,26 @@
+@* A project's MahaRERA registrations: shown when a society is registered in several phases. *@
+@if (Items is { Count: > 1 })
+{
+    <details class="hc-group" open>
+        <summary>RERA registrations (@Items.Count phases)</summary>
+        <ul class="hc-regs">
+            @foreach (var r in Items)
+            {
+                <li>
+                    <span>
+                        <strong>@r.ReraId</strong>
+                        @if (r.RegisteredName is not null) { <span class="hc-sub">@r.RegisteredName</span> }
+                    </span>
+                    @if (r.SourceUrl is not null)
+                    {
+                        <a href="@r.SourceUrl" target="_blank" rel="noopener">MahaRERA ›</a>
+                    }
+                </li>
+            }
+        </ul>
+    </details>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<RegistrationView>? Items { get; set; }
+}

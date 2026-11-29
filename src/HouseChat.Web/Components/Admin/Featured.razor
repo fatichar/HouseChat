@@ -1,0 +1,77 @@
+@page "/admin/featured"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<PageTitle>Featured · Console · HouseChat</PageTitle>
+
+<div class="hc-admin-head"><h1>Featured on the home page</h1></div>
+<p class="hc-muted hc-small">The home page carousel shows these in order. Featuring is an editorial choice; if a slot is ever paid for, it has to say so.</p>
+
+<section class="hc-admin-card">
+    @if (_featured.Count == 0)
+    {
+        <p class="hc-muted">Nothing featured yet. The carousel is hidden until something is.</p>
+    }
+    @for (var i = 0; i < _featured.Count; i++)
+    {
+        var f = _featured[i];
+        var index = i;
+        <div class="hc-admin-row hc-admin-featured">
+            <span class="hc-admin-rank">@(index + 1)</span>
+            <span class="hc-admin-grow">@f.Name <span class="hc-muted">· @f.Locality@(f.Photos == 0 ? " · no photo yet" : "")</span></span>
+            <button type="button" @onclick="() => MoveAsync(index, -1)" disabled="@(index == 0)" aria-label="Move up">↑</button>
+            <button type="button" @onclick="() => MoveAsync(index, 1)" disabled="@(index == _featured.Count - 1)" aria-label="Move down">↓</button>
+            <button type="button" class="hc-admin-x" @onclick="() => RemoveAsync(index)" aria-label="Remove from featured">✕</button>
+        </div>
+    }
+</section>
+
+<section class="hc-admin-card">
+    <h2>Add a project</h2>
+    <div class="hc-admin-row">
+        <input @bind="_search" @bind:event="oninput" @bind:after="SearchAsync" placeholder="Project name" aria-label="Find a project" />
+    </div>
+    @foreach (var r in _results.Where(r => _featured.All(f => f.Id != r.Id)))
+    {
+        <div class="hc-admin-row">
+            <span class="hc-admin-grow">@r.Name <span class="hc-muted">· @r.Locality</span></span>
+            <button type="button" @onclick="() => AddAsync(r)">Feature</button>
+        </div>
+    }
+</section>
+
+@code {
+    private List<PlaceRow> _featured = [];
+    private List<PlaceRow> _results = [];
+    private string _search = "";
+
+    protected override async Task OnInitializedAsync() => _featured = await Admin.ListFeaturedAsync();
+
+    private async Task SearchAsync() =>
+        _results = _search.Trim().Length < 2 ? [] : (await Admin.ListPlacesAsync(_search, null)).Take(8).ToList();
+
+    private async Task SaveAsync()
+    {
+        await Admin.SetFeaturedAsync(_featured.Select(f => f.Id).ToList());
+        _featured = await Admin.ListFeaturedAsync();
+    }
+
+    private async Task MoveAsync(int index, int delta)
+    {
+        var j = index + delta;
+        (_featured[index], _featured[j]) = (_featured[j], _featured[index]);
+        await SaveAsync();
+    }
+
+    private async Task RemoveAsync(int index)
+    {
+        _featured.RemoveAt(index);
+        await SaveAsync();
+    }
+
+    private async Task AddAsync(PlaceRow row)
+    {
+        _featured.Add(row);
+        await SaveAsync();
+    }
+}

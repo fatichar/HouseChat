@@ -9,6 +9,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<Locality> Localities => Set<Locality>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<Builder> Builders => Set<Builder>();
+    public DbSet<ProjectRegistration> ProjectRegistrations => Set<ProjectRegistration>();
     public DbSet<ProjectBuilder> ProjectBuilders => Set<ProjectBuilder>();
     public DbSet<PlaceFact> PlaceFacts => Set<PlaceFact>();
     public DbSet<PlacePhoto> PlacePhotos => Set<PlacePhoto>();
@@ -93,6 +94,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasMany(x => x.Facts).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Photos).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Builders).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Registrations).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
 
             e.ToTable(t => t.HasCheckConstraint("ck_places_unit_has_parent",
                 "kind = 'Project' OR unit_no_private IS NULL OR parent_id IS NOT NULL"));
@@ -116,6 +118,18 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.Property(x => x.Slug).HasMaxLength(120);
             e.Property(x => x.CanonicalKey).HasMaxLength(200);
             e.HasOne<Builder>().WithMany().HasForeignKey(x => x.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ProjectRegistration>(e =>
+        {
+            // A RERA number belongs to one project only: the duplicate rule for phases.
+            e.HasIndex(x => x.ReraId).IsUnique();
+            e.HasIndex(x => x.PlaceId);
+            e.Property(x => x.ReraId).HasMaxLength(30);
+            e.Property(x => x.RegisteredName).HasMaxLength(300);
+            e.Property(x => x.Promoter).HasMaxLength(300);
+            e.Property(x => x.Pincode).HasMaxLength(10);
+            e.Property(x => x.SourceUrl).HasMaxLength(500);
         });
 
         b.Entity<ProjectBuilder>(e =>

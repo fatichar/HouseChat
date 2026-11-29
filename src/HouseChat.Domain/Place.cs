@@ -17,6 +17,7 @@ public class Place
     public Place? Parent { get; set; }
     public long LocalityId { get; set; }
     public Locality? Locality { get; set; }
+    /// <summary>The first RERA registration (projects); a project's other phases are in <see cref="Registrations"/>.</summary>
     public string? ReraId { get; set; }
     public string? Tower { get; set; }
     public int? Floor { get; set; }
@@ -48,6 +49,31 @@ public class Place
     public List<PlacePhoto> Photos { get; } = [];
     /// <summary>Projects only: who builds it, lead first. A flat's builders are its project's.</summary>
     public List<ProjectBuilder> Builders { get; } = [];
+    /// <summary>Projects only: every RERA registration (phase) of this project, first one = <see cref="ReraId"/>.</summary>
+    public List<ProjectRegistration> Registrations { get; } = [];
+
+    /// <summary>
+    /// Links a RERA registration to this project. The first one becomes the project's RERA number and marks it
+    /// verified (it exists in the registry). Adding one the project already has is a no-op.
+    /// </summary>
+    public ProjectRegistration AddRegistration(string reraId, string? registeredName = null, string? promoter = null,
+        string? pincode = null, string? sourceUrl = null, DateTimeOffset? asOf = null)
+    {
+        if (Kind != PlaceKind.Project) throw new InvalidOperationException("Only projects have RERA registrations.");
+        var rera = Normalize.Rera(reraId);
+        if (rera.Length < 6) throw new ArgumentException("That doesn't look like a RERA number.", nameof(reraId));
+        var existing = Registrations.FirstOrDefault(r => r.ReraId == rera);
+        if (existing is not null) return existing;
+        var reg = new ProjectRegistration
+        {
+            ReraId = rera, RegisteredName = registeredName?.Trim(), Promoter = promoter?.Trim(), Pincode = pincode?.Trim(),
+            SourceUrl = sourceUrl, Sort = Registrations.Count, AsOf = asOf ?? DateTimeOffset.UtcNow,
+        };
+        Registrations.Add(reg);
+        ReraId ??= rera;
+        Verified = true;
+        return reg;
+    }
 
     /// <summary>What the page header shows. For flats: "Tower C · floor 12 · 3 BHK".</summary>
     public string DisplayName => Kind == PlaceKind.Property && ParentId is not null ? UnitLabel(Tower, Floor, Config) : Name;
@@ -62,7 +88,7 @@ public class Place
         {
             Kind = PlaceKind.Project,
             CanonicalKey = CanonicalKeys.Project(name, locality.City, locality.Slug, reraId),
-            PublicSlug = $"{Slugs.From(name)}-{locality.Slug}",
+            PublicSlug = ProjectSlug(name, locality.Slug),
             Name = name.Trim(),
             LocalityId = locality.Id,
             Locality = locality,
@@ -102,6 +128,14 @@ public class Place
         };
         place.AddThreads();
         return place;
+    }
+
+    /// <summary>"Riverstone Heights" in Kharadi → "riverstone-heights-kharadi"; "Ganga Altus Kharadi" stays "ganga-altus-kharadi".</summary>
+    public static string ProjectSlug(string name, string localitySlug)
+    {
+        var slug = Slugs.From(name);
+        var hasLocality = $"-{slug}-".Contains($"-{localitySlug}-", StringComparison.Ordinal);
+        return hasLocality ? slug : $"{slug}-{localitySlug}";
     }
 
     /// <summary>Indian flat numbers usually encode the floor: "1203" → 12, "504" → 5.</summary>

@@ -1,9 +1,13 @@
 using System.Net;
 using HouseChat.Data;
 using HouseChat.Data.Seeding;
+using HouseChat.Ui;
 using HouseChat.Ui.Services;
+using HouseChat.Web.Admin;
+using HouseChat.Web.Auth;
 using HouseChat.Web.Components;
 using HouseChat.Web.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +23,51 @@ builder.Services.AddScoped<IPlaceService, PlaceService>();
 builder.Services.AddScoped<IBuilderService, BuilderService>();
 var seedFiles = builder.Configuration.GetSection("Seed:Files").Get<string[]>() ?? [];
 builder.Services.AddSingleton(new SiteInfo { SampleData = builder.Configuration.GetValue<bool>("Seed:IsSample") });
+
+// Sign-in: Google via Firebase in the browser, then our own cookie. Moderators come from configuration.
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
+builder.Services.AddSingleton<FirebaseTokens>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.Cookie.Name = "hc_auth";
+        o.Cookie.SameSite = SameSiteMode.Lax;
+        o.Cookie.HttpOnly = true;
+        o.LoginPath = "/signin";
+        o.AccessDeniedPath = "/signin";
+        o.ExpireTimeSpan = TimeSpan.FromDays(30);
+        o.SlidingExpiration = true;
+        // Scripts calling the API get a status code, not a redirect to the sign-in page.
+        o.Events.OnRedirectToLogin = ctx => ApiOr(ctx, StatusCodes.Status401Unauthorized);
+        o.Events.OnRedirectToAccessDenied = ctx => ApiOr(ctx, StatusCodes.Status403Forbidden);
+        static Task ApiOr(Microsoft.AspNetCore.Authentication.RedirectContext<CookieAuthenticationOptions> ctx, int status)
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.StatusCode = status;
+            else ctx.Response.Redirect(ctx.RedirectUri);
+            return Task.CompletedTask;
+        }
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(HcClaims.ModeratorPolicy, p => p.RequireClaim(HcClaims.Moderator, "true"));
+builder.Services.AddCascadingAuthenticationState();
+
+// Moderator console and the uploads it stores.
+builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
+builder.Services.AddSingleton<MediaStore>();
+builder.Services.AddScoped<AdminService>();
+builder.Services.AddHttpClient<ReraLookup>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(20);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("HouseChat/1.0 (+https://housechat.in)");
+});
+
+// The admin API reads the same JSON as seed files: comments allowed, enums by name.
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip;
+    o.SerializerOptions.AllowTrailingCommas = true;
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+});
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -73,12 +122,22 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+// Friendly error pages for people; API and sign-in calls keep their plain status codes (re-executing
+// a POST as a page would turn a 401 into a confusing 400).
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/auth"),
+    branch => branch.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapGet("/healthz", async (HouseChatDb db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503));
+
+app.MapAuthEndpoints();
+app.MapAdminApi();
+app.MapMedia();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

@@ -486,3 +486,7 @@ $RECYCLE.BIN/
 # Local secrets and backups
 .env
 deploy/backups/
+
+# Uploaded media in development, and real data kept out of the repo
+src/HouseChat.Web/App_Data/
+local-data/

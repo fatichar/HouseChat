@@ -30,11 +30,16 @@ services:
       <<: &database
         ConnectionStrings__HouseChat: Host=postgres;Database=housechat;Username=housechat;Password=${POSTGRES_PASSWORD}
       Hosting__TrustedProxy: 172.30.88.1
+      Storage__MediaRoot: /home/app/media
+      # Moderators (Google accounts allowed into /admin): set in /opt/housechat/.env, never in the repo.
+      Auth__Moderators__0: ${MODERATOR_EMAIL_1:-}
+      Auth__Moderators__1: ${MODERATOR_EMAIL_2:-}
       AllowedHosts: housechat.in;www.housechat.in;localhost;127.0.0.1
     ports:
       - "127.0.0.1:${APP_PORT:-5082}:8080"
     volumes:
       - keys:/home/app/.aspnet/DataProtection-Keys
+      - media:/home/app/media
     logging: *logging
 
   ingest:
@@ -57,3 +62,4 @@ networks:
 volumes:
   pgdata:
   keys:
+  media:

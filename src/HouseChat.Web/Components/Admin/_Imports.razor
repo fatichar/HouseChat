@@ -1,0 +1,8 @@
+@using HouseChat.Domain
+@using HouseChat.Ui
+@using HouseChat.Web.Admin
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@attribute [Authorize(Policy = HcClaims.ModeratorPolicy)]
+@layout AdminLayout

@@ -1,0 +1,21 @@
+@* Top-bar account area. Signed in: handle, the console link for moderators, and sign out.
+   Signed out: the "read-only" note. Members can't do anything after signing in until posting arrives (M2),
+   so there's no public "Sign in" link yet; moderators reach /signin through /admin. *@
+<AuthorizeView>
+    <Authorized>
+        <span class="hc-account">
+            @if (context.User.HasClaim(HcClaims.Moderator, "true"))
+            {
+                <a class="hc-account-admin" href="/admin">Console</a>
+            }
+            <span class="hc-account-handle">@@@context.User.FindFirst(HcClaims.Handle)?.Value</span>
+            <form method="post" action="/auth/signout" data-enhance="false">
+                <AntiforgeryToken />
+                <button type="submit">Sign out</button>
+            </form>
+        </span>
+    </Authorized>
+    <NotAuthorized>
+        <span class="hc-bar-note">Read-only preview</span>
+    </NotAuthorized>
+</AuthorizeView>

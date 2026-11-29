@@ -1,0 +1,62 @@
+@page "/admin"
+@inject AdminService Admin
+
+<PageTitle>Places · Console · HouseChat</PageTitle>
+
+<div class="hc-admin-head">
+    <h1>Projects</h1>
+    <a class="hc-admin-primary" href="/admin/projects/new">+ Add project</a>
+</div>
+
+<form class="hc-admin-filter" method="get" action="/admin">
+    <input type="search" name="q" value="@Q" placeholder="Search name or RERA number" aria-label="Search" />
+    <select name="loc" aria-label="Locality">
+        <option value="">All localities</option>
+        @foreach (var l in _localities)
+        {
+            <option value="@l.Id" selected="@(l.Id == Loc)">@l.Name, @l.City</option>
+        }
+    </select>
+    <button type="submit">Filter</button>
+</form>
+
+@if (_rows.Count == 0)
+{
+    <p class="hc-muted">No projects@(string.IsNullOrWhiteSpace(Q) ? "" : " match")@(_localities.Count == 0 ? ". Add a locality first, then projects." : ".")</p>
+}
+else
+{
+    <table class="hc-admin-table">
+        <thead>
+            <tr><th>Project</th><th>Locality</th><th>RERA</th><th>Builders</th><th>Photos</th><th>Posts</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in _rows)
+            {
+                <tr>
+                    <td><a href="/admin/projects/@r.Id">@r.Name</a>@if (r.Featured is { } f) { <span class="hc-admin-pill">Featured #@f</span> }</td>
+                    <td>@r.Locality</td>
+                    <td>@(r.Registrations switch { 0 => "not linked", 1 => "1", var n => $"{n} phases" })</td>
+                    <td>@(r.Builders ?? "—")</td>
+                    <td>@r.Photos</td>
+                    <td>@r.Posts</td>
+                    <td><a href="@Fmt.PlaceUrl(r.Slug)" target="_blank" rel="noopener">View ›</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public long? Loc { get; set; }
+
+    private List<PlaceRow> _rows = [];
+    private List<LocalityRow> _localities = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _localities = await Admin.ListLocalitiesAsync();
+        _rows = await Admin.ListPlacesAsync(Q, Loc);
+    }
+}

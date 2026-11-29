@@ -35,6 +35,28 @@ public class Builder
     };
 }
 
+/// <summary>
+/// One MahaRERA registration of a project. Large societies register each phase or tower separately
+/// (Gera's Planet of Joy: Project I to IV), but it is still one place with one discussion, so a project
+/// holds all its registrations. A RERA number belongs to exactly one project (UNIQUE).
+/// </summary>
+public class ProjectRegistration
+{
+    public long Id { get; set; }
+    public long PlaceId { get; set; }
+    /// <summary>Normalised RERA number, e.g. "P52100031802".</summary>
+    public required string ReraId { get; set; }
+    /// <summary>Name as registered with MahaRERA, kept exactly ("Geras Planet of Joy Project I").</summary>
+    public string? RegisteredName { get; set; }
+    /// <summary>Promoter as registered.</summary>
+    public string? Promoter { get; set; }
+    public string? Pincode { get; set; }
+    /// <summary>The registration's page on MahaRERA.</summary>
+    public string? SourceUrl { get; set; }
+    public int Sort { get; set; }
+    public DateTimeOffset AsOf { get; set; } = DateTimeOffset.UtcNow;
+}
+
 /// <summary>A builder's part in a project. Sort 0 is the lead developer; Role labels the rest ("JV partner", "Land owner").</summary>
 public class ProjectBuilder
 {

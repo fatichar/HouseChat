@@ -1,0 +1,74 @@
+@page "/admin/import"
+@rendermode InteractiveServer
+@using System.Text.Json
+@using HouseChat.Data.Seeding
+@inject AdminService Admin
+
+<PageTitle>Import · Console · HouseChat</PageTitle>
+
+<div class="hc-admin-head"><h1>Import</h1></div>
+<p class="hc-muted hc-small">
+    Load localities and projects in bulk from a JSON file in the seed format (see <code>docs/design.md</code>, section 7).
+    Places that already exist are left alone, so importing the same file twice is safe. The same import is available
+    to scripts at <code>POST /api/admin/import</code>.
+</p>
+
+<section class="hc-admin-card">
+    <InputFile OnChange="LoadAsync" accept=".json,application/json" />
+    @if (_file is not null)
+    {
+        <p>@_fileName: @_file.Localities.Count localities, @_file.Projects.Count projects (@_file.Projects.Sum(p => p.Registrations.Count + (string.IsNullOrEmpty(p.Rera) ? 0 : 1)) RERA registrations).</p>
+        @if (_file.Users.Count > 0 || _file.Posts.Count > 0)
+        {
+            <p class="hc-admin-warn">This file also has @_file.Users.Count people and @_file.Posts.Count posts. That's sample data; don't import it into the live site.</p>
+        }
+        <button type="button" class="hc-admin-primary" @onclick="ApplyAsync" disabled="@_busy">Import</button>
+    }
+    @if (_result is not null)
+    {
+        <p class="hc-admin-ok">Imported: @_result.Places new places, @_result.Facts facts, @_result.Photos photos.</p>
+    }
+    @if (_error is not null) { <p class="hc-admin-error">@_error</p> }
+</section>
+
+@code {
+    private SeedFile? _file;
+    private string? _fileName, _error;
+    private SeedResult? _result;
+    private bool _busy;
+
+    private async Task LoadAsync(InputFileChangeEventArgs e)
+    {
+        _file = null;
+        _result = null;
+        _error = null;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(2 * 1024 * 1024);
+            _file = await JsonSerializer.DeserializeAsync<SeedFile>(stream, Seeder.Json);
+            _fileName = e.File.Name;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
+        {
+            _error = $"That file couldn't be read: {ex.Message}";
+        }
+    }
+
+    private async Task ApplyAsync()
+    {
+        _busy = true;
+        try
+        {
+            _result = await Admin.ImportAsync(_file!);
+            _file = null;
+        }
+        catch (InvalidDataException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
