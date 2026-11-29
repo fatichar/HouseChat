@@ -92,7 +92,8 @@ public sealed record PlaceCard(
     int MemberCount,
     double? Rating,
     int ReviewCount,
-    PostSnippet? Latest);
+    PostSnippet? Latest,
+    string? PhotoUrl = null);
 
 public sealed record PostSnippet(string AuthorHandle, string Body, DateTimeOffset At);
 

@@ -169,6 +169,7 @@ h1:focus { outline: none; }
 .hc-card-link { display: block; text-decoration: none; }
 .hc-card-link:hover .hc-card-title { text-decoration: underline; }
 .hc-card-head { display: flex; gap: 10px; align-items: center; padding: 10px 14px; }
+.hc-card-thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: var(--hc-tint); }
 .hc-card-title { font-size: 15px; font-weight: 600; margin: 0; }
 .hc-sub { color: var(--hc-muted); font-size: 12.5px; margin: 0; }
 .hc-card-body { padding: 10px 14px 12px; }
