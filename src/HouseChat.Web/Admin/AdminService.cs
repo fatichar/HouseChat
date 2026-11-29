@@ -296,6 +296,15 @@ public sealed class AdminService(HouseChatDb db)
         await db.PlacePhotos.AsNoTracking().Where(x => x.PlaceId == placeId).OrderBy(x => x.Sort).ThenBy(x => x.Id)
             .Select(x => new PhotoRow(x.Id, x.Url, x.Caption, x.Sort)).ToListAsync(ct);
 
+    /// <summary>The project registered under a RERA number (any of its phases), or null.</summary>
+    public async Task<long?> ProjectIdForReraAsync(string reraId, CancellationToken ct = default)
+    {
+        var rera = Normalize.Rera(reraId);
+        var placeId = await db.Places.AsNoTracking().Where(x => x.Kind == PlaceKind.Project && x.MergedIntoId == null && x.ReraId == rera).Select(x => (long?)x.Id).FirstOrDefaultAsync(ct);
+        if (placeId is not null) return placeId;
+        return await db.ProjectRegistrations.AsNoTracking().Where(x => x.ReraId == rera).Select(x => (long?)x.PlaceId).FirstOrDefaultAsync(ct);
+    }
+
     public async Task AddPhotoAsync(long placeId, string url, string caption, long? addedBy, CancellationToken ct = default)
     {
         var sort = await db.PlacePhotos.Where(x => x.PlaceId == placeId).Select(x => (int?)x.Sort).MaxAsync(ct) ?? -1;

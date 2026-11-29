@@ -7,6 +7,7 @@ using HouseChat.Web.Admin;
 using HouseChat.Web.Auth;
 using HouseChat.Web.Components;
 using HouseChat.Web.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(HcClaims.ModeratorPolicy, p => p.RequireClaim(HcClaims.Moderator, "true"));
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+builder.Services.AddAuthentication()
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthHandler>(ApiKeyAuthHandler.SchemeName, _ => { });
 
 // Moderator console and the uploads it stores.
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
