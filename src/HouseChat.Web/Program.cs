@@ -42,7 +42,9 @@ foreach (var file in seedFiles)
     var db = scope.ServiceProvider.GetRequiredService<HouseChatDb>();
     var seed = await Seeder.LoadAsync(Path.Combine(app.Environment.ContentRootPath, file));
     var result = await Seeder.ApplyAsync(db, seed, DateTimeOffset.UtcNow);
-    app.Logger.LogInformation("Seeded {File}: {Places} places, {Facts} facts, {Posts} posts, {Photos} photos", file, result.Places, result.Facts, result.Posts, result.Photos);
+    // The guard keeps newer SDKs' CA1873 (log arguments evaluated while logging is off) quiet.
+    if (app.Logger.IsEnabled(LogLevel.Information))
+        app.Logger.LogInformation("Seeded {File}: {Result}", file, result);
 }
 
 app.UseForwardedHeaders();
