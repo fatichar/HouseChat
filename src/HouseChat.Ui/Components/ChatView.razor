@@ -41,6 +41,7 @@
                             <span class="hc-kind">@Fmt.Kind(m.Kind)</span>
                         }
                     </div>
+                    <MessagePhotos Photos="m.Photos" />
                     <p class="hc-text">@m.Body</p>
                     <div class="hc-meta">
                         @if (m.Kind == PostKind.Deal) { <span class="hc-deal">@m.Joined in</span> }

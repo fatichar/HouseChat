@@ -107,6 +107,17 @@ public class Post
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? EditedAt { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Photos attached to the message (site progress, a leak, a defect). Shown in the bubble.</summary>
+    public List<PostPhoto> Photos { get; } = [];
+}
+
+public class PostPhoto
+{
+    public long Id { get; set; }
+    public long PostId { get; set; }
+    public required string Url { get; set; }
+    public string Caption { get; set; } = "";
+    public int Sort { get; set; }
 }
 
 public class Reaction

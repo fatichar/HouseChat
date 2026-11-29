@@ -42,7 +42,7 @@ foreach (var file in seedFiles)
     var db = scope.ServiceProvider.GetRequiredService<HouseChatDb>();
     var seed = await Seeder.LoadAsync(Path.Combine(app.Environment.ContentRootPath, file));
     var result = await Seeder.ApplyAsync(db, seed, DateTimeOffset.UtcNow);
-    app.Logger.LogInformation("Seeded {File}: {Places} places, {Facts} facts, {Posts} posts", file, result.Places, result.Facts, result.Posts);
+    app.Logger.LogInformation("Seeded {File}: {Places} places, {Facts} facts, {Posts} posts, {Photos} photos", file, result.Places, result.Facts, result.Posts, result.Photos);
 }
 
 app.UseForwardedHeaders();

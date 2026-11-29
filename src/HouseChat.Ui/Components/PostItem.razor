@@ -25,6 +25,7 @@
             }
         </div>
         <p class="hc-text">@Post.Body</p>
+        <MessagePhotos Photos="Post.Photos" />
         <div class="hc-meta">
             @if (Post.Kind == PostKind.Deal)
             {

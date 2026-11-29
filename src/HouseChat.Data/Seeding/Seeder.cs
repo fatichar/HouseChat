@@ -71,6 +71,7 @@ public sealed class SeedPost
     public double HoursAgo { get; init; }
     public List<string> Helpful { get; init; } = [];
     public List<string> Joined { get; init; } = [];
+    public List<SeedPhoto> Photos { get; init; } = [];
     public List<SeedPost> Replies { get; init; } = [];
 }
 
@@ -186,7 +187,11 @@ public static class Seeder
         foreach (var group in seed.Posts.GroupBy(p => p.Place, StringComparer.OrdinalIgnoreCase))
         {
             var place = PlaceFor(group.Key);
-            if (withPosts.Contains(place.Id)) continue;
+            if (withPosts.Contains(place.Id))
+            {
+                newPhotos += await BackfillPostPhotosAsync(place, group);
+                continue;
+            }
             var threads = await db.Threads.Where(t => t.PlaceId == place.Id).ToDictionaryAsync(t => t.Key, ct);
 
             foreach (var sp in group)
@@ -198,6 +203,7 @@ public static class Seeder
                 db.Posts.Add(root);
                 await db.SaveChangesAsync(ct);
                 newPosts++;
+                newPhotos += root.Photos.Count;
                 AddReactions(root, sp);
                 foreach (var reply in sp.Replies)
                 {
@@ -205,6 +211,7 @@ public static class Seeder
                     db.Posts.Add(r);
                     await db.SaveChangesAsync(ct);
                     newPosts++;
+                    newPhotos += r.Photos.Count;
                     AddReactions(r, reply);
                 }
             }
@@ -213,7 +220,7 @@ public static class Seeder
 
         return new SeedResult(newPlaces, newFacts, newPosts, newPhotos);
 
-        Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId) => new()
+        Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId) => new Post
         {
             ThreadId = thread.Id,
             PlaceId = place.Id,
@@ -223,13 +230,38 @@ public static class Seeder
             Body = sp.Body.Trim(),
             Rating = sp.Rating,
             CreatedAt = now.AddHours(-sp.HoursAgo),
-        };
+        }.WithPhotos(sp.Photos);
+
+        // Pages seeded before posts could carry photos: attach the photos to the matching seeded post.
+        async Task<int> BackfillPostPhotosAsync(Place place, IEnumerable<SeedPost> posts)
+        {
+            var added = 0;
+            foreach (var sp in posts.SelectMany(p => p.Replies.Prepend(p)).Where(p => p.Photos.Count > 0))
+            {
+                var body = sp.Body.Trim();
+                var post = await db.Posts.Include(x => x.Photos).FirstOrDefaultAsync(x => x.PlaceId == place.Id && x.Body == body, ct);
+                if (post is null) continue;
+                foreach (var ph in sp.Photos.Where(ph => post.Photos.All(x => x.Url != ph.Url)))
+                {
+                    post.Photos.Add(new PostPhoto { Url = ph.Url, Caption = ph.Caption, Sort = post.Photos.Count });
+                    added++;
+                }
+            }
+            await db.SaveChangesAsync(ct);
+            return added;
+        }
 
         void AddReactions(Post post, SeedPost sp)
         {
             foreach (var h in sp.Helpful) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Helpful });
             foreach (var h in sp.Joined) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Join });
         }
+    }
+
+    private static Post WithPhotos(this Post post, List<SeedPhoto> photos)
+    {
+        foreach (var ph in photos) post.Photos.Add(new PostPhoto { Url = ph.Url, Caption = ph.Caption, Sort = post.Photos.Count });
+        return post;
     }
 
     private static int AddPhotos(Place place, List<SeedPhoto> photos, PlaceSource source)

@@ -600,6 +600,44 @@ namespace HouseChat.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HouseChat.Domain.PostPhoto", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Caption")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("caption");
+
+                    b.Property<long>("PostId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("post_id");
+
+                    b.Property<int>("Sort")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_post_photos");
+
+                    b.HasIndex("PostId", "Sort")
+                        .HasDatabaseName("ix_post_photos_post_id_sort");
+
+                    b.ToTable("post_photos", (string)null);
+                });
+
             modelBuilder.Entity("HouseChat.Domain.Reaction", b =>
                 {
                     b.Property<long>("PostId")
@@ -926,6 +964,16 @@ namespace HouseChat.Data.Migrations
                         .HasConstraintName("fk_posts_users_user_id");
                 });
 
+            modelBuilder.Entity("HouseChat.Domain.PostPhoto", b =>
+                {
+                    b.HasOne("HouseChat.Domain.Post", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_post_photos_posts_post_id");
+                });
+
             modelBuilder.Entity("HouseChat.Domain.Reaction", b =>
                 {
                     b.HasOne("HouseChat.Domain.Post", null)
@@ -985,6 +1033,11 @@ namespace HouseChat.Data.Migrations
                     b.Navigation("Photos");
 
                     b.Navigation("Threads");
+                });
+
+            modelBuilder.Entity("HouseChat.Domain.Post", b =>
+                {
+                    b.Navigation("Photos");
                 });
 #pragma warning restore 612, 618
         }

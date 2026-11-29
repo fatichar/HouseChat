@@ -15,6 +15,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<PlaceOfficial> PlaceOfficials => Set<PlaceOfficial>();
     public DbSet<DiscussionThread> Threads => Set<DiscussionThread>();
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostPhoto> PostPhotos => Set<PostPhoto>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Merge> Merges => Set<Merge>();
@@ -155,11 +156,19 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Post>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Photos).WithOne().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_posts_rating_range", "rating IS NULL OR rating BETWEEN 1 AND 5");
                 t.HasCheckConstraint("ck_posts_rating_only_reviews", "rating IS NULL OR kind = 'Review'");
             });
+        });
+
+        b.Entity<PostPhoto>(e =>
+        {
+            e.HasIndex(x => new { x.PostId, x.Sort });
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.Caption).HasMaxLength(120);
         });
 
         b.Entity<Reaction>(e =>

@@ -149,6 +149,20 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
         Assert.StartsWith("Tower C slab 14", chat[2].Quote!.Body, StringComparison.Ordinal);
         Assert.Equal(OfficialKind.Builder, chat[2].Author.Official);
         Assert.Equal(4, chat[1].Helpful);
+        Assert.Equal(["/seed-media/construction-2.svg", "/seed-media/exterior-1.svg", "/seed-media/garden-1.svg"], chat[0].Photos!.Select(x => x.Url));
+        Assert.Equal("Slab 14, Tower C", Assert.Single(chat[1].Photos!).Caption);
+        Assert.Empty(chat[3].Photos!);
+    }
+
+    [Fact]
+    public async Task Every_project_has_a_photo_carousel()
+    {
+        var feed = await FeedAsync(new FeedQuery());
+        foreach (var card in feed.Items)
+        {
+            var p = await WithPlacesAsync(s => OpenAsync(s, card.Slug));
+            Assert.True(p.Photos!.Count >= 2, $"{p.Title} has {p.Photos.Count} photos");
+        }
     }
 
     [Fact]

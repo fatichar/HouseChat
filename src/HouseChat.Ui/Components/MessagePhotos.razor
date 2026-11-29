@@ -1,0 +1,21 @@
+@* Photos attached to a chat message or review: one fills the bubble, more form a grid of up to four,
+   the fourth showing "+N" when there are more. Each opens full size in a new tab (a proper viewer can come later). *@
+@if (Photos is { Count: > 0 })
+{
+    var shown = Photos.Take(4).ToList();
+    <div class="hc-msg-photos n@(shown.Count)">
+        @for (var i = 0; i < shown.Count; i++)
+        {
+            var photo = shown[i];
+            var more = i == 3 && Photos.Count > 4 ? Photos.Count - 4 : 0;
+            <a href="@photo.Url" target="_blank" rel="noopener" class="hc-msg-photo">
+                <img src="@photo.Url" alt="@(string.IsNullOrEmpty(photo.Caption) ? "Photo" : photo.Caption)" loading="lazy" decoding="async" />
+                @if (more > 0) { <span class="hc-msg-more">+@more</span> }
+            </a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<PhotoView>? Photos { get; set; }
+}

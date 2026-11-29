@@ -115,7 +115,7 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
 
         PostView View(Post p, IReadOnlyList<PostView> children) => new(
             p.Id, p.Kind, threads.GetValueOrDefault(p.ThreadId), p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null,
-            ctx.Author(p.UserId), ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), children);
+            ctx.Author(p.UserId), ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), children, ctx.PhotosOf(p.Id));
 
         var repliesByParent = replies.GroupBy(r => r.ParentId!.Value).ToDictionary(g => g.Key, g => g.Select(r => View(r, [])).ToList());
         return roots.Select(r => View(r, repliesByParent.GetValueOrDefault(r.Id) ?? [])).ToList();
@@ -146,7 +146,7 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
 
         return newest.Select(p => new ChatMessage(
             p.Id, p.Kind, p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null, ctx.Author(p.UserId),
-            ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p))).ToList();
+            ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p), ctx.PhotosOf(p.Id))).ToList();
     }
 
     public async Task<IReadOnlyList<UnitSummary>> GetUnitsAsync(long projectId, CancellationToken ct = default)
@@ -199,8 +199,11 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
         Dictionary<long, User> Users,
         Dictionary<long, MembershipRole> Roles,
         Dictionary<long, OfficialKind> Officials,
-        Dictionary<(long PostId, ReactionType Type), int> Reactions)
+        Dictionary<(long PostId, ReactionType Type), int> Reactions,
+        ILookup<long, PhotoView> Photos)
     {
+        public List<PhotoView> PhotosOf(long postId) => Photos[postId].ToList();
+
         public AuthorView Author(long userId) => Users.TryGetValue(userId, out var u)
             ? new AuthorView(u.DisplayName, u.Handle, Roles.TryGetValue(userId, out var r) ? r : null, Officials.TryGetValue(userId, out var o) ? o : null)
             : new AuthorView("Former member", "former", null, null);
@@ -224,11 +227,16 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             .GroupBy(r => new { r.PostId, r.Type })
             .Select(g => new { g.Key.PostId, g.Key.Type, Count = g.Count() })
             .ToListAsync(ct);
+        var photos = await db.PostPhotos.AsNoTracking().Where(x => postIds.Contains(x.PostId))
+            .OrderBy(x => x.Sort).ThenBy(x => x.Id)
+            .Select(x => new { x.PostId, x.Url, x.Caption })
+            .ToListAsync(ct);
         return new PostContext(
             users,
             roles,
             officials.GroupBy(o => o.UserId).ToDictionary(g => g.Key, g => g.First().Kind),
-            reactions.ToDictionary(r => (r.PostId, r.Type), r => r.Count));
+            reactions.ToDictionary(r => (r.PostId, r.Type), r => r.Count),
+            photos.ToLookup(x => x.PostId, x => new PhotoView(x.Url, x.Caption, PlaceSource.User)));
     }
 
     private static string Snip(string body, int max = 80)

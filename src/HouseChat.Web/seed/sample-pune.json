@@ -22,6 +22,12 @@
   "projects": [
     {
       "key": "riverstone",
+      "photos": [
+        { "url": "/seed-media/exterior-1.svg", "caption": "Towers A to C from the main road" },
+        { "url": "/seed-media/construction-1.svg", "caption": "Tower C, slab 14" },
+        { "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse and pool" },
+        { "url": "/seed-media/garden-1.svg", "caption": "Garden and play area" }
+      ],
       "name": "Riverstone Heights",
       "locality": "kharadi",
       "rera": "P00000000001",
@@ -59,6 +65,10 @@
     },
     {
       "key": "tamarind",
+      "photos": [
+        { "url": "/seed-media/exterior-coral.svg", "caption": "Artist's impression" },
+        { "url": "/seed-media/construction-2.svg", "caption": "Tower 1 at plinth level" }
+      ],
       "name": "Tamarind Grove",
       "locality": "kharadi",
       "rera": "P00000000002",
@@ -84,6 +94,11 @@
     },
     {
       "key": "monsoon",
+      "photos": [
+        { "url": "/seed-media/exterior-violet.svg", "caption": "All three towers" },
+        { "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse" },
+        { "url": "/seed-media/gym-1.svg", "caption": "Gym" }
+      ],
       "name": "Monsoon Courtyard",
       "locality": "kharadi",
       "rera": "P00000000003",
@@ -101,6 +116,10 @@
     },
     {
       "key": "saffron",
+      "photos": [
+        { "url": "/seed-media/construction-2.svg", "caption": "Site, October 2026" },
+        { "url": "/seed-media/exterior-amber.svg", "caption": "Artist's impression" }
+      ],
       "name": "Saffron Skyline",
       "locality": "kharadi",
       "rera": "P00000000004",
@@ -118,6 +137,10 @@
     },
     {
       "key": "banyan",
+      "photos": [
+        { "url": "/seed-media/exterior-teal.svg", "caption": "Both towers" },
+        { "url": "/seed-media/garden-1.svg", "caption": "Garden" }
+      ],
       "name": "Banyan Square",
       "locality": "kharadi",
       "rera": "P00000000005",
@@ -135,6 +158,10 @@
     },
     {
       "key": "peacock",
+      "photos": [
+        { "url": "/seed-media/exterior-slate.svg", "caption": "Towers 1 to 4" },
+        { "url": "/seed-media/construction-1.svg", "caption": "Tower 4" }
+      ],
       "name": "Peacock Meadows",
       "locality": "wagholi",
       "rera": "P00000000006",
@@ -152,6 +179,10 @@
     },
     {
       "key": "indigo",
+      "photos": [
+        { "url": "/seed-media/construction-2.svg", "caption": "Site" },
+        { "url": "/seed-media/exterior-violet.svg", "caption": "Artist's impression" }
+      ],
       "name": "Indigo Fields",
       "locality": "wagholi",
       "rera": "P00000000007",
@@ -169,6 +200,11 @@
     },
     {
       "key": "copperleaf",
+      "photos": [
+        { "url": "/seed-media/exterior-amber.svg", "caption": "Phase 1" },
+        { "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse and pool" },
+        { "url": "/seed-media/gym-1.svg", "caption": "Gym" }
+      ],
       "name": "Copperleaf Towers",
       "locality": "hinjewadi",
       "rera": "P00000000008",
@@ -211,6 +247,7 @@
   ],
   "posts": [
     { "place": "riverstone", "thread": "progress", "user": "anita", "kind": "Update", "hoursAgo": 2,
+      "photos": [{ "url": "/seed-media/construction-1.svg", "caption": "Slab 14, Tower C" }],
       "body": "Tower C slab 14 cast today. Builder says Tower A goes first for the occupancy certificate.",
       "helpful": ["vikram", "devika", "meera", "joseph"],
       "replies": [
@@ -218,6 +255,7 @@
         { "user": "vikram", "hoursAgo": 0.5, "body": "Any date for Tower C then? The RERA page still says Dec 2026." }
       ] },
     { "place": "riverstone", "thread": "progress", "user": "devika", "kind": "Update", "hoursAgo": 50,
+      "photos": [{ "url": "/seed-media/construction-2.svg", "caption": "Tower B from the gate" }, { "url": "/seed-media/exterior-1.svg", "caption": "Towers A to C" }, { "url": "/seed-media/garden-1.svg", "caption": "Play area, nearly done" }],
       "body": "Site visit Saturday: Tower B plastering is on floors 6 to 9. Lifts aren't installed yet.",
       "helpful": ["anita"] },
     { "place": "riverstone", "thread": "deals", "user": "vikram", "kind": "Deal", "hoursAgo": 20,
@@ -238,6 +276,7 @@
         { "user": "anita", "hoursAgo": 5, "body": "Demand letters have matched the slab progress so far. Keep the photos from each visit." }
       ] },
     { "place": "riverstone", "thread": "reviews", "user": "sana", "kind": "Review", "rating": 4, "hoursAgo": 120,
+      "photos": [{ "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse, still locked" }],
       "body": "Living in Tower A for 6 months. Good layout and light. Clubhouse still not open, and the approach road floods in heavy rain.",
       "helpful": ["joseph", "anita", "devika"] },
     { "place": "riverstone", "thread": "reviews", "user": "anita", "kind": "Review", "rating": 3, "hoursAgo": 200,
@@ -252,11 +291,13 @@
         { "user": "priya", "hoursAgo": 8, "body": "A booster pump was fitted in October, so it should be fixed now." }
       ] },
     { "place": "riverstone/c1203", "user": "meera", "kind": "Question", "hoursAgo": 4,
+      "photos": [{ "url": "/seed-media/balcony-1.svg", "caption": "Our balcony after rain" }],
       "body": "Is the balcony slab sloped correctly? Ours in Tower C pools water." },
     { "place": "riverstone/a0704", "user": "joseph", "kind": "Question", "hoursAgo": 70,
       "body": "Is the north-facing 2 BHK in Tower A noisy from the main road?" },
 
     { "place": "tamarind", "thread": "progress", "user": "arjun", "kind": "Update", "hoursAgo": 14,
+      "photos": [{ "url": "/seed-media/construction-2.svg", "caption": "Tower 1 at plinth level" }],
       "body": "Excavation done for Tower 3. Tower 1 at plinth level.",
       "helpful": ["devika"] },
     { "place": "tamarind", "thread": "general", "user": "devika", "kind": "Question", "hoursAgo": 40,

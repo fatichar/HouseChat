@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Gym (sample illustration)">
+<title>Gym (sample illustration)</title>
+<rect width="1200" height="560" fill="#e2e8f0"/><rect y="560" width="1200" height="240" fill="#475569"/><rect x="748" y="98" width="364" height="284" rx="6" fill="#ffffff"/>
+<rect x="760" y="110" width="340" height="260" fill="#9fd3f5"/>
+<path d="M760 312.8 l68.0 -57.2 l61.199999999999996 31.2 l85.0 -78.0 l125.8 104.0 V370 H760 Z" fill="#7cc4a4" fill-opacity=".8"/>
+<rect x="924.0" y="110" width="12" height="260" fill="#ffffff"/>
+<rect x="120" y="420" width="420" height="40" rx="10" fill="#1e293b"/>
+<rect x="140" y="380" width="380" height="40" rx="10" fill="#334155"/>
+<rect x="480" y="300" width="20" height="120" fill="#64748b"/><rect x="430" y="290" width="120" height="16" rx="6" fill="#64748b"/>
+<g fill="#e0457b"><rect x="620" y="560" width="30" height="80" rx="6"/><rect x="760" y="560" width="30" height="80" rx="6"/></g>
+<rect x="650" y="590" width="110" height="18" fill="#94a3b8"/>
+<g fill="#7c5cff"><circle cx="980" cy="620" r="36"/><circle cx="1080" cy="620" r="36"/></g>
+<rect x="980" y="612" width="100" height="16" fill="#94a3b8"/>
+
+<g font-family="system-ui, sans-serif" font-size="26" font-weight="600">
+<rect x="970" y="738" width="206" height="42" rx="21" fill="#000" fill-opacity=".45"/>
+<text x="1073" y="767" text-anchor="middle" fill="#fff">Sample photo</text>
+</g>
+</svg>

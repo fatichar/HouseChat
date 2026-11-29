@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-label="Clubhouse and pool (sample illustration)">
+<title>Clubhouse and pool (sample illustration)</title>
+<rect width="1200" height="800" fill="#bfe8ff"/>
+<rect x="600" y="230" width="520" height="260" fill="#f4f1ea"/>
+<path d="M570 240 L860 120 L1150 240 Z" fill="#e8613c"/>
+<g fill="#7cc8f2"><rect x="640" y="300" width="80" height="120" rx="4"/><rect x="760" y="300" width="80" height="120" rx="4"/><rect x="880" y="300" width="80" height="120" rx="4"/><rect x="1000" y="300" width="80" height="120" rx="4"/></g>
+<rect y="490" width="1200" height="310" fill="#e9dcc6"/>
+<rect x="80" y="540" width="760" height="200" rx="30" fill="#3fb3e8"/>
+<path d="M120 600 q60 -20 120 0 t120 0 t120 0 t120 0 t120 0" stroke="#a9e3fa" stroke-width="8" fill="none"/>
+<path d="M140 680 q60 -20 120 0 t120 0 t120 0 t120 0" stroke="#a9e3fa" stroke-width="8" fill="none"/>
+<g fill="#fff"><rect x="900" y="600" width="170" height="20" rx="6"/><rect x="900" y="660" width="170" height="20" rx="6"/></g>
+<rect x="960" y="520" width="12" height="80" fill="#7a5a43"/><path d="M900 530 q66 -70 132 0 Z" fill="#ffd166"/>
+<g transform="translate(1150 700) scale(0.6)">
+<path d="M0 0 c-60 -40 -70 -120 -20 -170 c10 60 30 90 20 170 Z" fill="#2f9e6b"/>
+<path d="M0 0 c50 -50 90 -110 60 -180 c-30 50 -60 100 -60 180 Z" fill="#43b97f"/>
+<path d="M0 0 c-10 -70 0 -150 10 -200 c20 60 10 140 -10 200 Z" fill="#268a5c"/>
+<path d="M-45 0 h90 l-12 90 h-66 Z" fill="#c8693b"/></g>
+<g font-family="system-ui, sans-serif" font-size="26" font-weight="600">
+<rect x="970" y="738" width="206" height="42" rx="21" fill="#000" fill-opacity=".45"/>
+<text x="1073" y="767" text-anchor="middle" fill="#fff">Sample photo</text>
+</g>
+</svg>

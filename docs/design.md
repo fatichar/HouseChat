@@ -25,6 +25,7 @@ The problem it fixes: portals like 99acres make one page per *ad*. The sample 99
 - Feed, search, project page, property page.
 - Join a page with a role, post, reply, mark posts helpful.
 - Group-deal posts with an "I'm in" count.
+- A photo carousel on every page, and photos in chat messages and reviews.
 - Add a place, with the duplicate check described in section 5.
 - Report a duplicate, and a moderator queue to merge.
 - Google sign-in through Firebase Auth. Phone sign-in comes later.
@@ -34,7 +35,6 @@ The problem it fixes: portals like 99acres make one page per *ad*. The sample 99
 - Verified owners and builder officials (section 4.4).
 - Native app (MAUI).
 - Old and unregistered societies, and independent houses at scale.
-- Photos beyond a single cover image per page (open question Q3).
 - Monetisation.
 - Rent and sale offers.
 
@@ -64,7 +64,7 @@ The approved mockups are from the 2026-11-29 discussion; the chat-first layout w
 1. **Feed:** two top-level views, Projects and Homes, never mixed (a home belongs to a project, so mixing repeats places). Filters under either: stage (Under construction, Ready to move) and locality. Cards show a title band in the place's colour, status chips, counts, and the latest post. Search covers name, locality, builder, and RERA number. Cards sit in columns on wide screens.
 2. **Project:** arriving at `/p/{slug}` shows the full header (cover, RERA badge, possession, % built, rating) above tabs Discuss · Details · Units · People. Discuss lists the five topics like a chat list (latest message, time, count). Opening a tab or topic collapses the header into a one-line bar with ← back and ⓘ details.
 3. **Topic chat** (`/p/{slug}/t/{topic}`): full-screen, WhatsApp-style. Oldest at the top, newest at the bottom, opened scrolled to the bottom; day separators; a reply is a new message quoting what it answers; composer pinned at the bottom. Reviews are the exception: rated cards, most helpful first.
-4. **Property:** same two states as a project, with a swipeable photo carousel at the top (back button over the photos). `/p/{slug}` shows the full header ("Tower C · floor 12 · 3 BHK", never the flat number), tabs Discuss · Details · People, and the latest few messages. Opening a tab collapses the header; Discuss becomes the full-screen chat.
+4. **Property:** same two states as a project. Both kinds of page open with a swipeable photo carousel (back button over the photos). `/p/{slug}` shows the full header ("Tower C · floor 12 · 3 BHK", never the flat number), tabs Discuss · Details · People, and the latest few messages. Opening a tab collapses the header; Discuss becomes the full-screen chat.
 5. **Layout by width:** phone, one column. From 768px, the feed list sits on the left as a chat list (WhatsApp Web). From 1100px, a third column on the right shows the page's summary and links, replacing ⓘ.
 6. **Back:** returns to the previous page on this site (browser history). Switching tabs or topics inside a page replaces the history entry, so one back leaves the section. With no history (a shared link), it goes up one level instead: section → page → feed.
 7. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists.
@@ -293,6 +293,7 @@ docker compose:
 | Topic | Decision |
 |---|---|
 | Threads | Hybrid: fixed topics for projects, single thread for properties |
+| Photos | Carousel on every project and home page; photos allowed in chat messages and reviews |
 | Discussion layout | Chat-first: full-screen topic chats with quoted replies; reviews stay as cards; three columns on desktop |
 | Offers / brokers | Not in MVP. Chat is the USP. |
 | Builder accounts | Only once there are enough users; designed now as `place_officials` |
@@ -311,7 +312,7 @@ docker compose:
 
 1. **Resolved: MahaRERA.** Reuse is allowed with attribution; ingest politely (section 7).
 2. **Resolved: sign-in.** Firebase Auth with Google sign-in for the MVP; Firebase phone auth later (section 6.2).
-3. **Photos:** partly decided. Every page can show a swipeable photo carousel at the top (`place_photos`; development uses sample illustrations from `tools/make-sample-photos.py`). Still open: who may upload (members, verified owners only?), moderation, and construction-progress photos in chat.
+3. **Photos:** decided. Every project and home page has a swipeable photo carousel (`place_photos`), and chat messages and reviews can carry photos (`post_photos`, shown as a grid in the bubble). Development uses sample illustrations from `tools/make-sample-photos.py`. Still open for M2: upload limits (count, size), who may add page photos (members, verified owners only?), and moderation of photos.
 4. **Moderators:** who are they at launch (you, plus trusted early users)?
 5. **Floor privacy:** in small buildings with few flats per floor, tower plus floor may still identify the flat. Should we show a floor band there?
 6. **Handles:** real names or pseudonyms? Pseudonyms make people more candid; real names build more trust.

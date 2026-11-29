@@ -96,7 +96,8 @@ public sealed record PostView(
     AuthorView Author,
     int Helpful,
     int Joined,
-    IReadOnlyList<PostView> Replies);
+    IReadOnlyList<PostView> Replies,
+    IReadOnlyList<PhotoView>? Photos = null);
 
 /// <summary>One message in a chat-style topic. Replies are messages too, quoting what they answer.</summary>
 public sealed record ChatMessage(
@@ -109,7 +110,8 @@ public sealed record ChatMessage(
     AuthorView Author,
     int Helpful,
     int Joined,
-    PostSnippet? Quote);
+    PostSnippet? Quote,
+    IReadOnlyList<PhotoView>? Photos = null);
 
 public sealed record UnitSummary(string Slug, string Title, string? Tower, int PostCount, int ReviewCount);
 

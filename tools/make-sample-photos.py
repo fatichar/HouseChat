@@ -100,16 +100,78 @@ def balcony():
 """ + plant(140, 700, .8) + plant(1060, 700, .7), "Balcony view")
 
 
-def exterior():
-    sky = f'<rect width="{W}" height="{H}" fill="#bfe3ff"/>'
-    def tower(x, w, top, c):
-        rows = "".join(f'<rect x="{x + 16 + j * 36}" y="{top + 24 + k * 44}" width="22" height="26" fill="#e7f1fa"/>'
-                       for j in range((w - 24) // 36) for k in range((640 - top) // 44))
-        return f'<rect x="{x}" y="{top}" width="{w}" height="{640 - top}" fill="{c}"/>{rows}<rect x="{x - 8}" y="{top - 14}" width="{w + 16}" height="18" fill="#2b4450"/>'
-    return svg(sky + tower(120, 280, 120, "#2f7bf0") + tower(470, 260, 200, "#4b8ff5") + tower(800, 300, 90, "#2f7bf0") + f"""
+def tower(x, w, top, c, ground=640, lit="#e7f1fa"):
+    rows = "".join(f'<rect x="{x + 16 + j * 36}" y="{top + 24 + k * 44}" width="22" height="26" fill="{lit}"/>'
+                   for j in range((w - 24) // 36) for k in range((ground - top - 20) // 44))
+    return f'<rect x="{x}" y="{top}" width="{w}" height="{ground - top}" fill="{c}"/>{rows}<rect x="{x - 8}" y="{top - 14}" width="{w + 16}" height="18" fill="#2b4450"/>'
+
+
+def exterior(main="#2f7bf0", light="#4b8ff5", sky="#bfe3ff", title="Building exterior", layout=((120, 280, 120), (470, 260, 200), (800, 300, 90))):
+    towers = "".join(tower(x, w, top, main if i % 2 == 0 else light) for i, (x, w, top) in enumerate(layout))
+    return svg(f'<rect width="{W}" height="{H}" fill="{sky}"/>' + towers + f"""
 <rect y="640" width="{W}" height="{H - 640}" fill="#6fbf73"/>
 <rect x="0" y="690" width="{W}" height="40" fill="#c9c2b6"/>
-""" + plant(80, 690, .6) + plant(1130, 690, .6), "Building exterior")
+""" + plant(80, 690, .6) + plant(1130, 690, .6), title)
+
+
+def construction(title="Construction site", floors_done=9, crane_x=860):
+    sky = f'<rect width="{W}" height="{H}" fill="#cfe6f7"/>'
+    slab = "".join(f'<rect x="300" y="{620 - i * 46}" width="420" height="10" fill="#9aa5ad"/>' for i in range(floors_done))
+    cols = "".join(f'<rect x="{310 + j * 100}" y="{630 - floors_done * 46}" width="14" height="{floors_done * 46}" fill="#b8c0c6"/>' for j in range(5))
+    walls = "".join(f'<rect x="300" y="{620 - i * 46 + 10}" width="420" height="36" fill="#d9a066" fill-opacity=".85"/>' for i in range(max(0, floors_done - 5)))
+    scaffold = "".join(f'<line x1="{730 + j * 22}" y1="{630 - floors_done * 46}" x2="{730 + j * 22}" y2="640" stroke="#e8a33c" stroke-width="4"/>' for j in range(3))
+    top = 630 - floors_done * 46
+    crane = f"""<rect x="{crane_x}" y="120" width="22" height="520" fill="#f2b705"/>
+<g stroke="#c48f00" stroke-width="3">{"".join(f'<line x1="{crane_x}" y1="{140 + k * 40}" x2="{crane_x + 22}" y2="{160 + k * 40}"/>' for k in range(12))}</g>
+<rect x="{crane_x - 420}" y="110" width="560" height="18" fill="#f2b705"/>
+<rect x="{crane_x + 80}" y="128" width="60" height="40" fill="#5f6b73"/>
+<line x1="{crane_x - 300}" y1="128" x2="{crane_x - 300}" y2="{top - 40}" stroke="#333" stroke-width="3"/>
+<rect x="{crane_x - 330}" y="{top - 40}" width="60" height="30" fill="#7a5a43"/>"""
+    return svg(sky + walls + slab + cols + scaffold + crane + f"""
+<rect y="640" width="{W}" height="{H - 640}" fill="#b59b7c"/>
+<path d="M40 640 l60 -50 l60 50 Z M980 640 l80 -70 l80 70 Z" fill="#9c8466"/>
+<rect x="100" y="660" width="140" height="50" rx="6" fill="#e8613c"/><circle cx="130" cy="715" r="16" fill="#333"/><circle cx="210" cy="715" r="16" fill="#333"/>
+""", title)
+
+
+def clubhouse():
+    return svg(f'<rect width="{W}" height="{H}" fill="#bfe8ff"/>' + f"""
+<rect x="600" y="230" width="520" height="260" fill="#f4f1ea"/>
+<path d="M570 240 L860 120 L1150 240 Z" fill="#e8613c"/>
+<g fill="#7cc8f2">{"".join(f'<rect x="{640 + i * 120}" y="300" width="80" height="120" rx="4"/>' for i in range(4))}</g>
+<rect y="490" width="{W}" height="{H - 490}" fill="#e9dcc6"/>
+<rect x="80" y="540" width="760" height="200" rx="30" fill="#3fb3e8"/>
+<path d="M120 600 q60 -20 120 0 t120 0 t120 0 t120 0 t120 0" stroke="#a9e3fa" stroke-width="8" fill="none"/>
+<path d="M140 680 q60 -20 120 0 t120 0 t120 0 t120 0" stroke="#a9e3fa" stroke-width="8" fill="none"/>
+<g fill="#fff"><rect x="900" y="600" width="170" height="20" rx="6"/><rect x="900" y="660" width="170" height="20" rx="6"/></g>
+<rect x="960" y="520" width="12" height="80" fill="#7a5a43"/><path d="M900 530 q66 -70 132 0 Z" fill="#ffd166"/>
+""" + plant(1150, 700, .6), "Clubhouse and pool")
+
+
+def garden():
+    return svg(f'<rect width="{W}" height="{H}" fill="#c8ecff"/><rect y="430" width="{W}" height="{H - 430}" fill="#7cc86f"/>' + f"""
+<path d="M0 470 q300 -60 600 0 t600 0 V{H} H0 Z" fill="#6bbb5f"/>
+<rect x="150" y="330" width="16" height="260" fill="#e8613c"/><rect x="430" y="330" width="16" height="260" fill="#e8613c"/>
+<rect x="140" y="320" width="316" height="20" rx="8" fill="#d14b27"/>
+<line x1="230" y1="340" x2="230" y2="500" stroke="#555" stroke-width="4"/><line x1="290" y1="340" x2="290" y2="500" stroke="#555" stroke-width="4"/>
+<rect x="215" y="500" width="90" height="14" rx="4" fill="#2f7bf0"/>
+<path d="M620 600 L760 380 L800 380 L800 600 Z" fill="#ffd166"/><rect x="800" y="380" width="16" height="220" fill="#d98a00"/>
+<path d="M800 380 h60 v20 h-60 Z" fill="#d98a00"/>
+<circle cx="1020" cy="330" r="120" fill="#2f9e6b"/><rect x="1005" y="420" width="30" height="180" fill="#7a5a43"/>
+<circle cx="980" cy="290" r="60" fill="#43b97f"/>
+""", "Garden and play area")
+
+
+def gym():
+    return svg(room("#e2e8f0", "#475569", 560) + window(760, 110, 340, 260, sun=False) + f"""
+<rect x="120" y="420" width="420" height="40" rx="10" fill="#1e293b"/>
+<rect x="140" y="380" width="380" height="40" rx="10" fill="#334155"/>
+<rect x="480" y="300" width="20" height="120" fill="#64748b"/><rect x="430" y="290" width="120" height="16" rx="6" fill="#64748b"/>
+<g fill="#e0457b"><rect x="620" y="560" width="30" height="80" rx="6"/><rect x="760" y="560" width="30" height="80" rx="6"/></g>
+<rect x="650" y="590" width="110" height="18" fill="#94a3b8"/>
+<g fill="#7c5cff"><circle cx="980" cy="620" r="36"/><circle cx="1080" cy="620" r="36"/></g>
+<rect x="980" y="612" width="100" height="16" fill="#94a3b8"/>
+""", "Gym")
 
 
 def bathroom():
@@ -123,8 +185,18 @@ def bathroom():
 
 
 PHOTOS = {
+    # Homes
     "living-1.svg": living, "bedroom-1.svg": bedroom, "kitchen-1.svg": kitchen,
     "balcony-1.svg": balcony, "exterior-1.svg": exterior, "bathroom-1.svg": bathroom,
+    # Projects: one exterior per colour so each project looks different, plus site and amenity shots
+    "exterior-coral.svg": lambda: exterior("#e8613c", "#f08a65", "#ffe1d1"),
+    "exterior-violet.svg": lambda: exterior("#7c5cff", "#9b84ff", "#e5e0ff", layout=((160, 260, 160), (520, 300, 80), (900, 220, 220))),
+    "exterior-amber.svg": lambda: exterior("#d98a00", "#f2a516", "#fff0c9", "Artist's impression", ((100, 320, 60), (520, 320, 110), (940, 200, 260))),
+    "exterior-teal.svg": lambda: exterior("#0f9d77", "#2fbf94", "#d4f5ea", layout=((260, 300, 240), (680, 300, 240))),
+    "exterior-slate.svg": lambda: exterior("#4f7383", "#6b8e9c", "#dbe7ec", layout=((80, 240, 160), (380, 240, 120), (680, 240, 200), (980, 160, 240))),
+    "construction-1.svg": lambda: construction("Slab casting", 12, 860),
+    "construction-2.svg": lambda: construction("Early construction", 4, 760),
+    "clubhouse-1.svg": clubhouse, "garden-1.svg": garden, "gym-1.svg": gym,
 }
 
 if __name__ == "__main__":
