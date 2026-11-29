@@ -5,7 +5,8 @@ public enum PlaceKind { Project, Property }
 
 public enum PlaceStatus { UnderConstruction, Ready, Occupied }
 
-public enum PlaceSource { Rera, User }
+/// <summary>Where a place or fact came from. Sample marks made-up development data, never shown as real.</summary>
+public enum PlaceSource { Rera, User, Sample }
 
 /// <summary>Self-declared relation to a place. Shown as a badge on every post.</summary>
 public enum MembershipRole { Owner, Resident, Tenant, Buyer, Prospect, Visitor }

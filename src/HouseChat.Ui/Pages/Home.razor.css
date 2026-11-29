@@ -1,8 +1,0 @@
-.hc-shell { max-width: 36rem; margin: 0 auto; padding: 3rem 1rem; }
-h1 { font-size: 1.75rem; font-weight: 600; margin: 0 0 .5rem; }
-.hc-lede { color: var(--hc-muted); margin: 0 0 2rem; line-height: 1.6; }
-.hc-muted { color: var(--hc-muted); font-size: .875rem; }
-.hc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1.5rem; }
-.hc-stats div { background: var(--hc-tint); border-radius: .75rem; padding: .75rem; }
-.hc-stats dt { font-size: .75rem; color: var(--hc-muted); }
-.hc-stats dd { margin: .25rem 0 0; font-size: 1.25rem; font-weight: 600; }

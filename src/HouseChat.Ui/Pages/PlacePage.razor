@@ -1,0 +1,211 @@
+@page "/p/{Slug}"
+@page "/p/{Slug}/{Section}"
+@page "/p/{Slug}/t/{Topic}"
+@inject IPlaceService Places
+@inject IFeedService Feeds
+@inject NavigationManager Nav
+
+@if (_place is { } p)
+{
+    <PageTitle>@PageTitle(p)</PageTitle>
+
+    <div class="hc-shell @(_view is View.Topic or View.FlatChat ? "is-chat" : "")">
+        <SideList Items="_side" Current="@(p.Parent is null ? [p.Slug] : [p.Slug, p.Parent.Slug])" />
+
+        <main class="hc-col">
+            @switch (_view)
+            {
+                case View.Landing:
+                    <CompactBar Class="hc-wide-only" Title="@p.Title" Subtitle="@($"{p.LocalityName} · {Plural(p.PostCount, "post")}")"
+                                BackHref="/" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <div class="hc-scroll">
+                        <div class="hc-narrow-only">
+                            <PlaceSummary Place="p" Heading="true" BackHref="/" />
+                        </div>
+                        <Tabs Place="p" Active="discuss" />
+                        <TopicList Place="p" />
+                        <Attribution Place="p" />
+                    </div>
+                    break;
+
+                case View.Section:
+                    <CompactBar Title="@p.Title" Subtitle="@SectionTitle(_section)" BackHref="@Fmt.PlaceUrl(p.Slug)"
+                                InfoHref="@(_section == "details" ? null : Fmt.SectionUrl(p.Slug, "details"))" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <Tabs Place="p" Active="@_section" />
+                    <div class="hc-scroll">
+                        @switch (_section)
+                        {
+                            case "details":
+                                <FactSections Groups="p.Facts" OpenFirst="true" />
+                                <Attribution Place="p" />
+                                break;
+                            case "units":
+                                <UnitList Units="_units" />
+                                break;
+                            case "people":
+                                <PeopleView People="_people" />
+                                break;
+                            default:
+                                <TopicList Place="p" />
+                                break;
+                        }
+                    </div>
+                    break;
+
+                case View.Topic:
+                case View.Reviews:
+                    var topic = p.Threads.Single(t => t.Key == Topic);
+                    <CompactBar Title="@topic.Title" Subtitle="@($"{p.Title} · {Plural(topic.PostCount, "post")}")" BackHref="@Fmt.PlaceUrl(p.Slug)"
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <nav class="hc-chips hc-chips-scroll hc-strip" aria-label="Topics">
+                        @foreach (var t in p.Threads)
+                        {
+                            <a class="hc-chip @(t.Key == Topic ? "on" : "")" href="@Fmt.TopicUrl(p.Slug, t.Key)" aria-current="@(t.Key == Topic ? "page" : null)">@t.Title</a>
+                        }
+                    </nav>
+                    @if (_view == View.Reviews)
+                    {
+                        <div class="hc-scroll">
+                            <p class="hc-blurb">@topic.Blurb Most helpful first.</p>
+                            <Posts Items="_reviews" Empty="No reviews yet." />
+                        </div>
+                        <Composer Placeholder="Sign in to write a review (coming soon)" />
+                    }
+                    else
+                    {
+                        <ChatView Messages="_chat" Empty="@($"Nothing here yet. {topic.Blurb}")" />
+                        <Composer />
+                    }
+                    break;
+
+                case View.FlatChat:
+                    <CompactBar Title="@p.Title" Subtitle="@($"in {p.Parent!.Title} · flat number hidden")" BackHref="@Fmt.PlaceUrl(p.Parent.Slug)"
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <ChatView Messages="_chat" Empty="No posts about this home yet." />
+                    <Composer />
+                    break;
+
+                case View.FlatDetails:
+                    <CompactBar Title="@p.Title" Subtitle="Details" BackHref="@Fmt.PlaceUrl(p.Slug)" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <div class="hc-scroll">
+                        <div class="hc-narrow-only">
+                            <PlaceSummary Place="p" />
+                        </div>
+                        <FactSections Groups="p.Facts" OpenFirst="true" />
+                        <BuildingFacts Place="p" />
+                    </div>
+                    break;
+            }
+        </main>
+
+        <aside class="hc-info" aria-label="About this place">
+            <PlaceSummary Place="p">
+                <nav class="hc-info-links">
+                    @if (p.Kind == PlaceKind.Project)
+                    {
+                        <a href="@Fmt.PlaceUrl(p.Slug)">Topics <span>@p.Threads.Count</span></a>
+                        <a href="@Fmt.SectionUrl(p.Slug, "details")">Details <span>›</span></a>
+                        <a href="@Fmt.SectionUrl(p.Slug, "units")">Units <span>@p.UnitCount</span></a>
+                        <a href="@Fmt.SectionUrl(p.Slug, "people")">People <span>@p.MemberCount</span></a>
+                    }
+                    else
+                    {
+                        <a href="@Fmt.PlaceUrl(p.Slug)">Discussion <span>@p.PostCount</span></a>
+                        <a href="@Fmt.SectionUrl(p.Slug, "details")">Details <span>›</span></a>
+                        <a href="@Fmt.PlaceUrl(p.Parent!.Slug)">@p.Parent.Title <span>›</span></a>
+                    }
+                </nav>
+                <Attribution Place="p" />
+            </PlaceSummary>
+        </aside>
+    </div>
+}
+
+@code {
+    private enum View { Landing, Section, Topic, Reviews, FlatChat, FlatDetails }
+
+    private static readonly string[] Sections = ["discuss", "details", "units", "people"];
+
+    [Parameter] public string Slug { get; set; } = "";
+    [Parameter] public string? Section { get; set; }
+    [Parameter] public string? Topic { get; set; }
+
+    private PlaceDetail? _place;
+    private View _view;
+    private string _section = "discuss";
+    private IReadOnlyList<PlaceCard> _side = [];
+    private IReadOnlyList<ChatMessage> _chat = [];
+    private IReadOnlyList<PostView> _reviews = [];
+    private IReadOnlyList<UnitSummary> _units = [];
+    private PeopleSummary? _people;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _place = null;
+        var lookup = await Places.FindAsync(Slug);
+        if (lookup.RedirectToSlug is { } moved)
+        {
+            var rest = Topic is not null ? $"/t/{Topic}" : Section is not null ? $"/{Section}" : "";
+            Nav.NavigateTo(Fmt.PlaceUrl(moved) + rest, replace: true);
+            return;
+        }
+        if (lookup.Place is not { } p || ResolveView(p) is not { } view)
+        {
+            Nav.NotFound();
+            return;
+        }
+
+        _view = view;
+        _section = Section ?? "discuss";
+        switch (view)
+        {
+            case View.Topic: _chat = await Places.GetChatAsync(p.Id, Topic!); break;
+            case View.FlatChat: _chat = await Places.GetChatAsync(p.Id, p.Threads[0].Key); break;
+            case View.Reviews:
+                _reviews = (await Places.GetPostsAsync(p.Id, "reviews"))
+                    .OrderByDescending(r => r.Helpful).ThenByDescending(r => r.CreatedAt).ToList();
+                break;
+            case View.Section when _section == "units": _units = await Places.GetUnitsAsync(p.Id); break;
+            case View.Section when _section == "people": _people = await Places.GetPeopleAsync(p.Id); break;
+        }
+        _side = (await Feeds.GetFeedAsync(new FeedQuery())).Items;
+        _place = p;
+    }
+
+    /// <summary>Which screen the URL asks for, or null if it doesn't exist for this kind of place.</summary>
+    private View? ResolveView(PlaceDetail p)
+    {
+        if (p.Kind == PlaceKind.Property)
+        {
+            if (Topic is not null) return null;
+            return Section switch { null => View.FlatChat, "details" => View.FlatDetails, _ => null };
+        }
+        if (Topic is not null)
+            return p.Threads.Any(t => t.Key == Topic) ? (Topic == "reviews" ? View.Reviews : View.Topic) : null;
+        if (Section is null) return View.Landing;
+        return Sections.Contains(Section) ? View.Section : null;
+    }
+
+    private string PageTitle(PlaceDetail p)
+    {
+        var where = p.Parent is null ? $"{p.Title}, {p.LocalityName}" : $"{p.Title}, {p.Parent.Title}";
+        var what = _view switch
+        {
+            View.Topic or View.Reviews => p.Threads.Single(t => t.Key == Topic).Title + " · ",
+            View.Section when _section != "discuss" => SectionTitle(_section) + " · ",
+            View.FlatDetails => "Details · ",
+            _ => "",
+        };
+        return $"{what}{where} · HouseChat";
+    }
+
+    private static string SectionTitle(string section) => section switch
+    {
+        "details" => "Details",
+        "units" => "Units",
+        "people" => "People",
+        _ => "Topics",
+    };
+
+    private static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+}

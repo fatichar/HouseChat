@@ -1,0 +1,69 @@
+@* The page's identity: cover, name, key numbers. Full width on a phone's landing view; the right-hand panel on desktop. *@
+<section class="hc-summary">
+    <div class="hc-cover hc-cover-@Fmt.Hue(Place.Parent?.Slug ?? Place.Slug) hc-cover-sm">
+        @if (BackHref is not null)
+        {
+            <a class="hc-icon-btn hc-on-cover" href="@BackHref" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </a>
+        }
+        @if (Place.Parent is not null)
+        {
+            <a class="hc-pill" href="@Fmt.PlaceUrl(Place.Parent.Slug)">Part of @Place.Parent.Title ›</a>
+        }
+        else if (Place.ReraId is not null)
+        {
+            <span class="hc-pill">RERA @Place.ReraId@(Place.Verified ? " ✓ from registry" : "")</span>
+        }
+    </div>
+    <div class="hc-summary-body">
+        @if (Heading)
+        {
+            <h1 class="hc-summary-title">@Place.Title</h1>
+        }
+        else
+        {
+            <div class="hc-summary-title">@Place.Title</div>
+        }
+        <p class="hc-sub">
+            @if (Place.Kind == PlaceKind.Project)
+            {
+                @($"{Place.LocalityName}, {Place.City}")
+                @if (Place.Builder is not null) { <span> · @Place.Builder</span> }
+            }
+            else
+            {
+                <span>Flat number hidden · @Place.MemberCount following</span>
+            }
+        </p>
+        <div class="hc-tiles">
+            <div><strong>@(Place.Possession is { } d ? Fmt.ShortMonth(d) : "—")</strong><span>Possession</span></div>
+            @if (Place.Kind == PlaceKind.Project)
+            {
+                <div><strong>@(Place.WorkDone?.Value ?? "—")</strong><span>@(Place.WorkDone?.Source == PlaceSource.Rera ? "Built (RERA)" : "Built")</span></div>
+            }
+            else
+            {
+                <div><strong>@Place.PostCount</strong><span>@(Place.PostCount == 1 ? "Post" : "Posts")</span></div>
+            }
+            <div>
+                <strong>@(Place.Rating is { } r ? $"{Fmt.Rating(r)}★" : "—")</strong>
+                <span>@(Place.ReviewCount == 0 ? "No reviews" : $"{Place.ReviewCount} {(Place.ReviewCount == 1 ? "review" : "reviews")}")</span>
+            </div>
+        </div>
+        @foreach (var official in Place.Officials)
+        {
+            <p class="hc-responds">✓ @Fmt.Responds(official)</p>
+        }
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
+    /// <summary>Render the name as the page's h1 (phone landing view) rather than a label (side panel).</summary>
+    [Parameter] public bool Heading { get; set; }
+    /// <summary>Shows a back button on the cover (phone landing view).</summary>
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

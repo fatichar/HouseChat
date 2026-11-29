@@ -1,0 +1,20 @@
+<section class="hc-pad">
+    @if (People is { Roles.Count: > 0 })
+    {
+        <ul class="hc-list">
+            @foreach (var role in People.Roles)
+            {
+                <li><span><strong>@role.Count</strong> @Fmt.RolePlural(role.Role, role.Count)</span></li>
+            }
+        </ul>
+    }
+    else
+    {
+        <p>No one has joined yet.</p>
+    }
+    <p class="hc-muted hc-small">Members aren't listed by name. Every post shows the author's relation to this place.</p>
+</section>
+
+@code {
+    [Parameter] public PeopleSummary? People { get; set; }
+}

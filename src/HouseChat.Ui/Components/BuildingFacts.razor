@@ -1,0 +1,17 @@
+@if (Place.Parent is not null)
+{
+    <details class="hc-group" open>
+        <summary>Building and society</summary>
+        <dl>
+            <div><dt>Project</dt><dd><a href="@Fmt.PlaceUrl(Place.Parent.Slug)">@Place.Parent.Title</a></dd></div>
+            <div><dt>Locality</dt><dd>@Place.LocalityName, @Place.City</dd></div>
+            @if (Place.Builder is not null) { <div><dt>Builder</dt><dd>@Place.Builder</dd></div> }
+            @if (Place.ReraId is not null) { <div><dt>RERA number</dt><dd>@Place.ReraId</dd></div> }
+            @if (Place.Possession is { } pd) { <div><dt>Possession</dt><dd>@Fmt.Month(pd)</dd></div> }
+        </dl>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
+}

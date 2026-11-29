@@ -1,0 +1,36 @@
+@* Desktop and tablet: the feed as a compact chat list, beside the open page (WhatsApp Web style). *@
+<aside class="hc-side" aria-label="Places">
+    <div class="hc-side-head">
+        <a href="/" class="hc-brand">HouseChat</a>
+        <form action="/" method="get" role="search">
+            <input type="search" name="q" placeholder="Search projects" aria-label="Search projects" />
+        </form>
+    </div>
+    <nav class="hc-side-list">
+        @foreach (var c in Items)
+        {
+            <a class="hc-row @(IsCurrent(c) ? "on" : "")" href="@Fmt.PlaceUrl(c.Slug)" aria-current="@(IsCurrent(c) ? "page" : null)">
+                <Avatar Name="@c.Title" Key="@c.Slug" />
+                <span class="hc-row-main">
+                    <span class="hc-row-top">
+                        <span class="hc-row-title">@c.Title</span>
+                        @if (c.Latest is { } l) { <span class="hc-row-time">@Fmt.Ago(l.At)</span> }
+                    </span>
+                    <span class="hc-row-sub">
+                        @if (c.Latest is { } latest) { @($"{latest.AuthorHandle}: {latest.Body}") }
+                        else { @(c.ParentTitle is null ? c.LocalityName : $"in {c.ParentTitle}") }
+                    </span>
+                </span>
+            </a>
+        }
+        <a class="hc-row hc-row-more" href="/">All places</a>
+    </nav>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PlaceCard> Items { get; set; } = [];
+    /// <summary>Slugs to highlight: the open page and, for a flat, its project.</summary>
+    [Parameter] public IReadOnlyCollection<string> Current { get; set; } = [];
+
+    private bool IsCurrent(PlaceCard c) => Current.Contains(c.Slug);
+}

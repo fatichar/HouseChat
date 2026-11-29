@@ -1,0 +1,61 @@
+<article class="hc-card">
+    <a class="hc-card-link" href="@Fmt.PlaceUrl(Card.Slug)">
+        <div class="hc-card-head">
+            <Avatar Name="@Card.Title" Key="@Card.Slug" />
+            <div>
+                <h2 class="hc-card-title">@Card.Title</h2>
+                <div class="hc-sub">
+                    @if (Card.ParentTitle is not null)
+                    {
+                        <span>in @Card.ParentTitle · @Card.LocalityName</span>
+                    }
+                    else
+                    {
+                        <span>@Card.LocalityName</span>
+                        @if (Card.Builder is not null) { <span> · @Card.Builder</span> }
+                        @if (Card.ReraVerified) { <span> · RERA ✓</span> }
+                    }
+                </div>
+            </div>
+        </div>
+        @if (Card.Kind == PlaceKind.Project)
+        {
+            <div class="hc-cover hc-cover-@Fmt.Hue(Card.Slug)">
+                @if (Card.Status is not null)
+                {
+                    <span class="hc-pill">@Fmt.Status(Card.Status)@(Card.Possession is { } d && Card.Status == PlaceStatus.UnderConstruction ? $" · {Fmt.Month(d)}" : "")</span>
+                }
+            </div>
+        }
+        <div class="hc-card-body">
+            <div class="hc-counts">
+                <span>@Fmt.Count(Card.PostCount) @(Card.PostCount == 1 ? "post" : "posts")</span>
+                @if (Card.Rating is { } r)
+                {
+                    <span>★ @Fmt.Rating(r) (@Card.ReviewCount)</span>
+                }
+                @if (Card.MemberCount > 0)
+                {
+                    <span>@Fmt.Count(Card.MemberCount) @(Card.MemberCount == 1 ? "member" : "members")</span>
+                }
+                @if (Card.Kind == PlaceKind.Project && Card.Config is not null)
+                {
+                    <span>@Card.Config</span>
+                }
+            </div>
+            @if (Card.Latest is { } latest)
+            {
+                <p class="hc-latest"><span class="hc-handle">@@@latest.AuthorHandle</span> @latest.Body</p>
+                <div class="hc-meta">View all @Fmt.Count(Card.PostCount) · @Fmt.Ago(latest.At)</div>
+            }
+            else
+            {
+                <p class="hc-latest hc-muted">No posts yet. Be the first to start the discussion.</p>
+            }
+        </div>
+    </a>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public PlaceCard Card { get; set; } = default!;
+}

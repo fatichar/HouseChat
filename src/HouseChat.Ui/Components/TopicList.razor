@@ -1,0 +1,33 @@
+@* A project's fixed topics as a chat list: name, latest message, time. *@
+<nav class="hc-topics" aria-label="Topics">
+    @foreach (var t in Place.Threads)
+    {
+        <a class="hc-row" href="@Fmt.TopicUrl(Place.Slug, t.Key)">
+            <span class="hc-topic-icon" aria-hidden="true">@Icon(t.Key)</span>
+            <span class="hc-row-main">
+                <span class="hc-row-top">
+                    <span class="hc-row-title">@t.Title</span>
+                    @if (t.Latest is { } l) { <span class="hc-row-time">@Fmt.Ago(l.At)</span> }
+                </span>
+                <span class="hc-row-sub">
+                    @if (t.Latest is { } latest) { @($"{latest.AuthorHandle}: {latest.Body}") }
+                    else { @t.Blurb }
+                </span>
+            </span>
+            @if (t.PostCount > 0) { <span class="hc-count">@t.PostCount</span> }
+        </a>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
+
+    private static string Icon(string key) => key switch
+    {
+        "progress" => "🏗",
+        "deals" => "🤝",
+        "issues" => "🔧",
+        "reviews" => "★",
+        _ => "💬",
+    };
+}

@@ -1,0 +1,8 @@
+@if (Place.Source == PlaceSource.Rera || Place.Facts.Any(g => g.Facts.Any(f => f.Source == PlaceSource.Rera)))
+{
+    <p class="hc-attrib">Registration details marked "From MahaRERA" are reproduced from the MahaRERA public portal.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
+}

@@ -1,0 +1,120 @@
+@page "/"
+@inject IFeedService Feeds
+
+<PageTitle>@(string.IsNullOrWhiteSpace(Q) ? "HouseChat" : $"{Q} · HouseChat")</PageTitle>
+
+<header class="hc-bar">
+    <div class="hc-wrap hc-wrap-wide hc-bar-in">
+        <a href="/" class="hc-brand">HouseChat</a>
+        <span class="hc-bar-note">Read-only preview</span>
+    </div>
+</header>
+
+<main class="hc-wrap hc-wrap-wide hc-main">
+<h1 class="hc-sr">HouseChat feed</h1>
+
+<form class="hc-search" action="/" method="get" role="search">
+    <input type="search" name="q" value="@Q" placeholder="Search a project, builder, locality or RERA no." aria-label="Search" />
+    @if (_filter != FeedFilter.All)
+    {
+        <input type="hidden" name="f" value="@F" />
+    }
+    @if (!string.IsNullOrEmpty(L))
+    {
+        <input type="hidden" name="l" value="@L" />
+    }
+    <button type="submit">Search</button>
+</form>
+
+<nav class="hc-chips" aria-label="Filter">
+    @foreach (var (filter, label) in Filters)
+    {
+        <a class="hc-chip @(filter == _filter ? "on" : "")" href="@Url(f: filter)" aria-current="@(filter == _filter ? "page" : null)">@label</a>
+    }
+</nav>
+
+@if (_page is not null && _page.Localities.Count > 1)
+{
+    <nav class="hc-chips hc-chips-quiet" aria-label="Locality">
+        <a class="hc-chip @(string.IsNullOrEmpty(L) ? "on" : "")" href="@Url(l: "")">All of Pune</a>
+        @foreach (var loc in _page.Localities)
+        {
+            <a class="hc-chip @(loc.Slug == L ? "on" : "")" href="@Url(l: loc.Slug)">@loc.Name <span class="hc-n">@loc.Projects</span></a>
+        }
+    </nav>
+}
+
+@if (_page is null)
+{
+    <p class="hc-muted">Loading…</p>
+}
+else if (_page.Items.Count == 0)
+{
+    <section class="hc-empty">
+        @if (!string.IsNullOrWhiteSpace(Q))
+        {
+            <p>Nothing matches "@Q".</p>
+            <p class="hc-muted">Try part of the name, the builder, or the RERA number. Adding new places opens soon.</p>
+        }
+        else
+        {
+            <p>No places here yet.</p>
+        }
+    </section>
+}
+else
+{
+    <div class="hc-feed">
+        @foreach (var card in _page.Items)
+        {
+            <PlaceCardView Card="card" />
+        }
+    </div>
+    @if (_page.HasMore)
+    {
+        <p class="hc-more"><a href="@Url(page: _pageNo + 1)">More places</a></p>
+    }
+}
+</main>
+
+<footer class="hc-wrap hc-wrap-wide hc-foot">
+    <p>One page for every project and every home. Registration details marked "From MahaRERA" are reproduced from the MahaRERA public portal.</p>
+</footer>
+
+@code {
+    private static readonly (FeedFilter Filter, string Label)[] Filters =
+    [
+        (FeedFilter.All, "All"),
+        (FeedFilter.Projects, "Projects"),
+        (FeedFilter.Homes, "Homes"),
+        (FeedFilter.UnderConstruction, "Under construction"),
+    ];
+
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public string? F { get; set; }
+    [SupplyParameterFromQuery] public string? L { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public int? PageNo { get; set; }
+
+    private FeedPage? _page;
+    private FeedFilter _filter;
+    private int _pageNo;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _filter = Enum.TryParse<FeedFilter>(F, ignoreCase: true, out var f) ? f : FeedFilter.All;
+        _pageNo = Math.Max(1, PageNo ?? 1);
+        _page = await Feeds.GetFeedAsync(new FeedQuery(Q, _filter, string.IsNullOrEmpty(L) ? null : L, _pageNo));
+    }
+
+    private string Url(FeedFilter? f = null, string? l = null, int page = 1)
+    {
+        var filter = f ?? _filter;
+        var locality = l ?? L;
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(Q)) parts.Add($"q={Uri.EscapeDataString(Q)}");
+        if (filter != FeedFilter.All) parts.Add($"f={filter.ToString().ToLowerInvariant()}");
+        if (!string.IsNullOrEmpty(locality)) parts.Add($"l={Uri.EscapeDataString(locality)}");
+        if (page > 1) parts.Add($"page={page}");
+        return parts.Count == 0 ? "/" : "/?" + string.Join('&', parts);
+    }
+}

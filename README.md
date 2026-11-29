@@ -10,7 +10,7 @@ See [docs/design.md](docs/design.md) for the product and technical design.
 | `src/HouseChat.Domain` | Entities, canonical-key rules (one place = one post), thread catalog |
 | `src/HouseChat.Data` | EF Core 10 + Npgsql, migrations |
 | `src/HouseChat.Ui` | Razor Class Library: all pages and components, shared by web and (later) MAUI |
-| `src/HouseChat.Web` | ASP.NET Core host: Blazor Web App, `/healthz`, implementations of UI service interfaces |
+| `src/HouseChat.Web` | ASP.NET Core host: Blazor Web App, `/healthz`, EF implementations of the UI service interfaces, seed files |
 | `src/HouseChat.Ingest` | Worker for the MahaRERA import (stub until M5) |
 | `tests/` | Domain tests and database tests that run against real Postgres via Testcontainers |
 
@@ -26,7 +26,9 @@ docker compose up -d postgres
 dotnet run --project src/HouseChat.Web --launch-profile http
 ```
 
-Open http://localhost:5224. In Development the app applies migrations on startup.
+Open http://localhost:5224. In Development the app applies migrations on startup and loads
+`src/HouseChat.Web/seed/sample-pune.json`, a made-up sample set (a banner on every page says so).
+Seeding is idempotent; to start over, drop the database volume with `docker compose down -v`.
 The container's Postgres listens on **localhost:5433** so it doesn't clash with a local Postgres install
 (override with `POSTGRES_HOST_PORT`).
 

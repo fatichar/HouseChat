@@ -1,0 +1,27 @@
+@* The one-line header used once the reader is inside a page: back, who, what, and the info button. *@
+<header class="hc-cbar @Class">
+    <a class="hc-icon-btn" href="@BackHref" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </a>
+    <Avatar Name="@AvatarName" Key="@AvatarKey" />
+    <div class="hc-cbar-text">
+        <h1>@Title</h1>
+        @if (Subtitle is not null) { <p>@Subtitle</p> }
+    </div>
+    @if (InfoHref is not null)
+    {
+        <a class="hc-icon-btn hc-info-btn" href="@InfoHref" aria-label="Details">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M12 11v5M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </a>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter, EditorRequired] public string BackHref { get; set; } = "/";
+    [Parameter] public string? InfoHref { get; set; }
+    [Parameter, EditorRequired] public string AvatarName { get; set; } = "";
+    [Parameter] public string? AvatarKey { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

@@ -1,0 +1,15 @@
+@* Project sections. Opening one moves the reader into the compact layout. *@
+<nav class="hc-tabs" aria-label="Sections">
+    <a class="@On("discuss")" href="@Fmt.SectionUrl(Place.Slug, "discuss")" aria-current="@Current("discuss")">Discuss</a>
+    <a class="@On("details")" href="@Fmt.SectionUrl(Place.Slug, "details")" aria-current="@Current("details")">Details</a>
+    <a class="@On("units")" href="@Fmt.SectionUrl(Place.Slug, "units")" aria-current="@Current("units")">Units@(Place.UnitCount > 0 ? $" {Place.UnitCount}" : "")</a>
+    <a class="@On("people")" href="@Fmt.SectionUrl(Place.Slug, "people")" aria-current="@Current("people")">People@(Place.MemberCount > 0 ? $" {Place.MemberCount}" : "")</a>
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
+    [Parameter] public string Active { get; set; } = "discuss";
+
+    private string? On(string key) => key == Active ? "on" : null;
+    private string? Current(string key) => key == Active ? "page" : null;
+}

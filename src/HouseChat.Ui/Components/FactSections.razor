@@ -1,0 +1,37 @@
+@foreach (var (group, i) in Groups.Select((g, i) => (g, i)))
+{
+    <details class="hc-group" open="@(OpenFirst && i == 0)">
+        <summary>@Title(group.Name)</summary>
+        <dl>
+            @foreach (var f in group.Facts)
+            {
+                <div>
+                    <dt>@f.Key</dt>
+                    <dd>
+                        @f.Value
+                        @if (f.SourceUrl is not null)
+                        {
+                            <a class="hc-src" href="@f.SourceUrl" rel="nofollow noopener" target="_blank">@Fmt.Source(f)</a>
+                        }
+                        else
+                        {
+                            <span class="hc-src">@Fmt.Source(f)</span>
+                        }
+                    </dd>
+                </div>
+            }
+        </dl>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FactGroup> Groups { get; set; } = [];
+    [Parameter] public bool OpenFirst { get; set; }
+
+    private static string Title(string group) => group switch
+    {
+        HouseChat.Domain.FactGroups.Home => "Home: rooms, area, facing",
+        HouseChat.Domain.FactGroups.Legal => "Legal: RERA and approvals",
+        _ => group,
+    };
+}

@@ -1,0 +1,21 @@
+<section class="hc-pad">
+    <p class="hc-muted hc-small">Each flat has its own page. Flat numbers are never shown; pages show tower, floor and size.</p>
+    @if (Units.Count == 0)
+    {
+        <p>No flats have pages yet.</p>
+    }
+    @foreach (var tower in Units.GroupBy(u => u.Tower ?? ""))
+    {
+        <h2 class="hc-h2">@(tower.Key.Length == 0 ? "Other" : $"Tower {tower.Key.ToUpperInvariant()}")</h2>
+        <ul class="hc-list">
+            @foreach (var u in tower)
+            {
+                <li><a href="@Fmt.PlaceUrl(u.Slug)">@u.Title</a> <span class="hc-muted">@u.PostCount @(u.PostCount == 1 ? "post" : "posts")</span></li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UnitSummary> Units { get; set; } = [];
+}

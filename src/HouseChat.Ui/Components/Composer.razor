@@ -1,0 +1,8 @@
+@* Pinned to the bottom of a chat. Posting arrives with sign-in (M2); until then it says so instead of pretending to work. *@
+<div class="hc-composer">
+    <div class="hc-composer-box">@Placeholder</div>
+</div>
+
+@code {
+    [Parameter] public string Placeholder { get; set; } = "Sign in to post (coming soon)";
+}

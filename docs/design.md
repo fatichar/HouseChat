@@ -1,6 +1,6 @@
 # HouseChat: design (MVP)
 
-Status: approved; M0 built · 2026-11-29
+Status: approved; M0 and M1 built · 2026-11-29
 
 ## 1. What it is
 
@@ -59,13 +59,16 @@ Locality ── Project (society / township)  ── one page, 5 fixed topic thr
 
 ### 3.2 Screens
 
-The approved mockups are from the 2026-11-29 discussion.
+The approved mockups are from the 2026-11-29 discussion; the chat-first layout was approved the same day.
 
-1. **Feed:** cards showing cover, name, locality and builder, status, counts, the latest post, and "View all N posts". Filters: All, Projects, Homes, Under construction. Search covers name, locality, builder, and RERA number.
-2. **Project:** header with RERA badge, possession date, % built, and rating. "Join as …" button. Tabs: Discuss · Details · Units · People. Discuss shows thread chips plus the post list.
-3. **Property:** header shows "Tower C · floor 12 · 3 BHK" (never the flat number). Details sit in collapsed groups (Home, Building and society), followed by the single thread.
-4. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists.
-5. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
+1. **Feed:** cards showing cover, name, locality and builder, status, counts, the latest post, and "View all N posts". Filters: All, Projects, Homes, Under construction. Search covers name, locality, builder, and RERA number. Cards sit in columns on wide screens.
+2. **Project:** arriving at `/p/{slug}` shows the full header (cover, RERA badge, possession, % built, rating) above tabs Discuss · Details · Units · People. Discuss lists the five topics like a chat list (latest message, time, count). Opening a tab or topic collapses the header into a one-line bar with ← back and ⓘ details.
+3. **Topic chat** (`/p/{slug}/t/{topic}`): full-screen, WhatsApp-style. Oldest at the top, newest at the bottom, opened scrolled to the bottom; day separators; a reply is a new message quoting what it answers; composer pinned at the bottom. Reviews are the exception: rated cards, most helpful first.
+4. **Property:** `/p/{slug}` opens the chat directly under the compact bar ("Tower C · floor 12 · 3 BHK", never the flat number). Home and Building details sit behind ⓘ (`/p/{slug}/details`).
+5. **Layout by width:** phone, one column. From 768px, the feed list sits on the left as a chat list (WhatsApp Web). From 1100px, a third column on the right shows the page's summary and links, replacing ⓘ.
+6. **Back:** goes up one level (topic or tab → page → feed; flat → its project), so it also works when someone opens a shared link.
+7. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists.
+8. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
 
 ### 3.3 Details: grouped, not a wall of fields
 
@@ -129,7 +132,7 @@ merges           id, from_place_id, into_place_id, moderator_id, at, summary_jso
 - `unit_no_private` is stored so the duplicate check works, but it's never rendered, returned by the API, or put in a URL.
 - Pages show the tower, a floor band (exact floor by default, or "floors 10–14" for small buildings; open question Q5), and the configuration.
 - Typing the exact flat number in "Add a place" or search finds the right page, but the result is shown without the number.
-- Public slugs use an opaque suffix, for example `/riverstone-heights/c-12-3bhk-k7q2`.
+- Public slugs use an opaque suffix, for example `/p/riverstone-heights-kharadi-c-f12-3-bhk-k7q2`. Every page lives under `/p/{slug}`.
 
 ### 4.4 Verified officials (designed now, built later)
 
@@ -249,6 +252,10 @@ Firebase is only the identity provider. Sessions and users stay in our own app a
 3. **Users:** flats, plus corrections through "wrong info" reports.
 4. **Not used:** 99acres, MagicBricks, and other portals. Their terms forbid scraping, they block bots, and their data is the duplicated mess we're replacing.
 
+**Seed files.** Launch data and development data share one JSON format, loaded on start-up by `Seeder` and safe to re-run (`Seed:Files` in configuration).
+- `sample-pune.json` is made up: invented names, builders and people, RERA numbers starting `P000`, `source: Sample`. The layout shows a "Sample data" banner when `Seed:IsSample` is set. Development only.
+- The real launch file holds projects and facts only (no people or posts), each with `source: Rera`, `sourceUrl` and `asOf` taken from the MahaRERA page it was copied from.
+
 **Hook for first users:** "Every MahaRERA project in Kharadi, Wagholi, and Hinjewadi already has a page. Find yours and track possession, progress, and delays in one place, with other buyers."
 - Seed each launch project with its RERA facts, so no page is ever empty.
 - Distribute links in existing buyer WhatsApp groups.
@@ -274,7 +281,7 @@ docker compose:
 | # | Outcome |
 |---|---|
 | M0 | Solution skeleton, Docker Compose, CI, Postgres migrations, canonical-key library with tests |
-| M1 | Read-only site: feed, search, project and property pages from seeded data (hand-curated Kharadi set) |
+| M1 | Read-only site: feed, search, project and property pages from seeded data. Built with a made-up development sample (`src/HouseChat.Web/seed/sample-pune.json`); the real hand-curated Kharadi file uses the same seed format |
 | M2 | Google sign-in (Firebase), join with role, post, reply, helpful reactions, reviews, group deals, live updates |
 | M3 | Add a place with live duplicate check; flats under projects; privacy rules enforced and tested |
 | M4 | Reports, moderator queue, merge with redirects |
@@ -286,6 +293,7 @@ docker compose:
 | Topic | Decision |
 |---|---|
 | Threads | Hybrid: fixed topics for projects, single thread for properties |
+| Discussion layout | Chat-first: full-screen topic chats with quoted replies; reviews stay as cards; three columns on desktop |
 | Offers / brokers | Not in MVP. Chat is the USP. |
 | Builder accounts | Only once there are enough users; designed now as `place_officials` |
 | Verified owners | Same mechanism as builders; built later |

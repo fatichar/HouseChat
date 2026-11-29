@@ -18,6 +18,9 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Merge> Merges => Set<Merge>();
 
+    /// <summary>pg_trgm <c>similarity(a, b)</c>, 0..1. Only usable inside LINQ queries.</summary>
+    public static double Similarity(string a, string b) => throw new NotSupportedException("Only callable in LINQ to Entities.");
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
@@ -39,6 +42,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
         ArgumentNullException.ThrowIfNull(modelBuilder);
         var b = modelBuilder;
         b.HasPostgresExtension("pg_trgm");
+        b.HasDbFunction(typeof(HouseChatDb).GetMethod(nameof(Similarity))!).HasName("similarity").IsBuiltIn();
 
         b.Entity<User>(e =>
         {

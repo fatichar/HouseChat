@@ -1,4 +1,5 @@
 using HouseChat.Data;
+using HouseChat.Data.Seeding;
 using HouseChat.Ui.Services;
 using HouseChat.Web.Components;
 using HouseChat.Web.Services;
@@ -10,7 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 var cs = builder.Configuration.GetConnectionString("HouseChat")
          ?? throw new InvalidOperationException("Connection string 'HouseChat' is missing.");
 builder.Services.AddHouseChatData(cs);
-builder.Services.AddScoped<IPlaceDirectory, PlaceDirectory>();
+builder.Services.AddScoped<IFeedService, FeedService>();
+builder.Services.AddScoped<IPlaceService, PlaceService>();
+var seedFiles = builder.Configuration.GetSection("Seed:Files").Get<string[]>() ?? [];
+builder.Services.AddSingleton(new SiteInfo { SampleData = builder.Configuration.GetValue<bool>("Seed:IsSample") });
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -31,6 +35,16 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<HouseChatDb>().Database.MigrateAsync();
 }
 
+// Seed files are idempotent: rows that already exist are left alone.
+foreach (var file in seedFiles)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<HouseChatDb>();
+    var seed = await Seeder.LoadAsync(Path.Combine(app.Environment.ContentRootPath, file));
+    var result = await Seeder.ApplyAsync(db, seed, DateTimeOffset.UtcNow);
+    app.Logger.LogInformation("Seeded {File}: {Places} places, {Facts} facts, {Posts} posts", file, result.Places, result.Facts, result.Posts);
+}
+
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
@@ -47,6 +61,6 @@ app.MapGet("/healthz", async (HouseChatDb db, CancellationToken ct) =>
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
-    .AddAdditionalAssemblies(typeof(IPlaceDirectory).Assembly);
+    .AddAdditionalAssemblies(typeof(HouseChat.Ui.Pages.Feed).Assembly);
 
 await app.RunAsync();

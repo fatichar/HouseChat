@@ -1,0 +1,241 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using HouseChat.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace HouseChat.Data.Seeding;
+
+// A seed file is JSON: localities, projects (with facts and flats), and optionally users,
+// memberships, officials and posts. The hand-curated launch set uses only the first two;
+// the development sample file uses all of them.
+
+public sealed class SeedFile
+{
+    public List<SeedLocality> Localities { get; init; } = [];
+    public List<SeedUser> Users { get; init; } = [];
+    public List<SeedProject> Projects { get; init; } = [];
+    public List<SeedMember> Members { get; init; } = [];
+    public List<SeedOfficial> Officials { get; init; } = [];
+    public List<SeedPost> Posts { get; init; } = [];
+}
+
+public sealed record SeedLocality(string Slug, string Name, string City);
+
+public sealed record SeedUser(string Handle, string Name);
+
+public sealed class SeedProject
+{
+    /// <summary>Short key other entries use to refer to this project ("riverstone").</summary>
+    public required string Key { get; init; }
+    public required string Name { get; init; }
+    public required string Locality { get; init; }
+    public string? Rera { get; init; }
+    public string? Builder { get; init; }
+    public PlaceStatus? Status { get; init; }
+    public DateOnly? Possession { get; init; }
+    public string? Config { get; init; }
+    public PlaceSource Source { get; init; } = PlaceSource.User;
+    public string? SourceUrl { get; init; }
+    public DateOnly? AsOf { get; init; }
+    /// <summary>group → (label → value), in display order.</summary>
+    public Dictionary<string, Dictionary<string, string>> Facts { get; init; } = [];
+    public List<SeedUnit> Units { get; init; } = [];
+}
+
+public sealed class SeedUnit
+{
+    /// <summary>Referred to as "{projectKey}/{key}".</summary>
+    public required string Key { get; init; }
+    public string? Tower { get; init; }
+    public required string Unit { get; init; }
+    public string? Config { get; init; }
+    public Dictionary<string, Dictionary<string, string>> Facts { get; init; } = [];
+}
+
+public sealed record SeedMember(string User, string Place, MembershipRole Role);
+
+public sealed record SeedOfficial(string User, string Place, OfficialKind Kind);
+
+public sealed class SeedPost
+{
+    public string Place { get; init; } = "";
+    public string Thread { get; init; } = "";
+    public required string User { get; init; }
+    public PostKind Kind { get; init; } = PostKind.Comment;
+    public required string Body { get; init; }
+    public int? Rating { get; init; }
+    public double HoursAgo { get; init; }
+    public List<string> Helpful { get; init; } = [];
+    public List<string> Joined { get; init; } = [];
+    public List<SeedPost> Replies { get; init; } = [];
+}
+
+public sealed record SeedResult(int Places, int Facts, int Posts);
+
+/// <summary>Applies seed files. Safe to run on every start: existing rows are left alone.</summary>
+public static class Seeder
+{
+    /// <summary>Firebase uids of seeded people start with this, so they can never collide with real sign-ins.</summary>
+    public const string SeedUidPrefix = "seed:";
+
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static async Task<SeedFile> LoadAsync(string path, CancellationToken ct = default)
+    {
+        await using var stream = File.OpenRead(path);
+        return await JsonSerializer.DeserializeAsync<SeedFile>(stream, Json, ct)
+               ?? throw new InvalidDataException($"Seed file {path} is empty.");
+    }
+
+    public static async Task<SeedResult> ApplyAsync(HouseChatDb db, SeedFile seed, DateTimeOffset now, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(seed);
+        int newPlaces = 0, newFacts = 0, newPosts = 0;
+
+        var localities = new Dictionary<string, Locality>(StringComparer.OrdinalIgnoreCase);
+        foreach (var l in seed.Localities)
+        {
+            var row = await db.Localities.SingleOrDefaultAsync(x => x.Slug == l.Slug, ct);
+            if (row is null) db.Localities.Add(row = new Locality { Slug = l.Slug, Name = l.Name, City = l.City });
+            localities[l.Slug] = row;
+        }
+
+        var users = new Dictionary<string, User>(StringComparer.OrdinalIgnoreCase);
+        foreach (var u in seed.Users)
+        {
+            var uid = SeedUidPrefix + u.Handle;
+            var row = await db.Users.SingleOrDefaultAsync(x => x.FirebaseUid == uid, ct);
+            if (row is null) db.Users.Add(row = new User { FirebaseUid = uid, Handle = u.Handle, DisplayName = u.Name });
+            users[u.Handle] = row;
+        }
+        await db.SaveChangesAsync(ct);
+
+        var places = new Dictionary<string, Place>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in seed.Projects)
+        {
+            if (!localities.TryGetValue(p.Locality, out var locality))
+                throw new InvalidDataException($"Project '{p.Key}' names unknown locality '{p.Locality}'.");
+            var asOf = p.AsOf is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : now;
+
+            var candidate = Place.NewProject(p.Name, locality, p.Rera, p.Builder, p.Status, p.Possession, p.Config, p.Source);
+            var project = await db.Places.Include(x => x.Facts).SingleOrDefaultAsync(x => x.CanonicalKey == candidate.CanonicalKey, ct);
+            if (project is null)
+            {
+                db.Places.Add(project = candidate);
+                newPlaces++;
+            }
+            newFacts += AddFacts(project, p.Facts, p.Source, p.SourceUrl, asOf);
+            await db.SaveChangesAsync(ct);
+            places[p.Key] = project;
+
+            foreach (var u in p.Units)
+            {
+                var unitCandidate = Place.NewUnit(project, u.Tower, u.Unit, config: u.Config);
+                var unit = await db.Places.Include(x => x.Facts).SingleOrDefaultAsync(x => x.CanonicalKey == unitCandidate.CanonicalKey, ct);
+                if (unit is null)
+                {
+                    db.Places.Add(unit = unitCandidate);
+                    unit.Source = p.Source;
+                    newPlaces++;
+                }
+                newFacts += AddFacts(unit, u.Facts, p.Source, p.SourceUrl, asOf);
+                places[$"{p.Key}/{u.Key}"] = unit;
+            }
+            await db.SaveChangesAsync(ct);
+        }
+
+        Place PlaceFor(string key) => places.TryGetValue(key, out var x) ? x : throw new InvalidDataException($"Unknown place '{key}'.");
+        User UserFor(string handle) => users.TryGetValue(handle, out var x) ? x : throw new InvalidDataException($"Unknown user '{handle}'.");
+
+        foreach (var m in seed.Members)
+        {
+            var (user, place) = (UserFor(m.User), PlaceFor(m.Place));
+            if (!await db.Memberships.AnyAsync(x => x.UserId == user.Id && x.PlaceId == place.Id, ct))
+                db.Memberships.Add(new Membership { UserId = user.Id, PlaceId = place.Id, Role = m.Role, CreatedAt = now });
+        }
+
+        foreach (var o in seed.Officials)
+        {
+            var (user, place) = (UserFor(o.User), PlaceFor(o.Place));
+            if (!await db.PlaceOfficials.AnyAsync(x => x.UserId == user.Id && x.PlaceId == place.Id && x.Kind == o.Kind, ct))
+                db.PlaceOfficials.Add(new PlaceOfficial
+                {
+                    UserId = user.Id, PlaceId = place.Id, Kind = o.Kind,
+                    Status = OfficialStatus.Verified, VerifiedAt = now, EvidenceRef = "seed", CreatedAt = now,
+                });
+        }
+        await db.SaveChangesAsync(ct);
+
+        // Posts are only seeded into pages that have none, so re-running never duplicates a discussion.
+        var seededPlaceIds = places.Values.Select(p => p.Id).ToList();
+        var withPosts = (await db.Posts.Where(x => seededPlaceIds.Contains(x.PlaceId)).Select(x => x.PlaceId).Distinct().ToListAsync(ct)).ToHashSet();
+
+        foreach (var group in seed.Posts.GroupBy(p => p.Place, StringComparer.OrdinalIgnoreCase))
+        {
+            var place = PlaceFor(group.Key);
+            if (withPosts.Contains(place.Id)) continue;
+            var threads = await db.Threads.Where(t => t.PlaceId == place.Id).ToDictionaryAsync(t => t.Key, ct);
+
+            foreach (var sp in group)
+            {
+                var threadKey = string.IsNullOrEmpty(sp.Thread) ? (place.Kind == PlaceKind.Project ? "general" : "main") : sp.Thread;
+                if (!threads.TryGetValue(threadKey, out var thread))
+                    throw new InvalidDataException($"Place '{group.Key}' has no thread '{threadKey}'.");
+                var root = NewPost(sp, thread, place, null);
+                db.Posts.Add(root);
+                await db.SaveChangesAsync(ct);
+                newPosts++;
+                AddReactions(root, sp);
+                foreach (var reply in sp.Replies)
+                {
+                    var r = NewPost(reply, thread, place, root.Id);
+                    db.Posts.Add(r);
+                    await db.SaveChangesAsync(ct);
+                    newPosts++;
+                    AddReactions(r, reply);
+                }
+            }
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new SeedResult(newPlaces, newFacts, newPosts);
+
+        Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId) => new()
+        {
+            ThreadId = thread.Id,
+            PlaceId = place.Id,
+            UserId = UserFor(sp.User).Id,
+            ParentId = parentId,
+            Kind = sp.Kind,
+            Body = sp.Body.Trim(),
+            Rating = sp.Rating,
+            CreatedAt = now.AddHours(-sp.HoursAgo),
+        };
+
+        void AddReactions(Post post, SeedPost sp)
+        {
+            foreach (var h in sp.Helpful) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Helpful });
+            foreach (var h in sp.Joined) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Join });
+        }
+    }
+
+    private static int AddFacts(Place place, Dictionary<string, Dictionary<string, string>> facts, PlaceSource source, string? url, DateTimeOffset asOf)
+    {
+        var added = 0;
+        foreach (var (group, entries) in facts)
+        foreach (var (key, value) in entries)
+        {
+            if (place.Facts.Any(f => f.Group == group && f.Key == key && f.Source == source)) continue;
+            place.Facts.Add(new PlaceFact { Group = group, Key = key, Value = value, Source = source, SourceUrl = url, AsOf = asOf });
+            added++;
+        }
+        return added;
+    }
+}

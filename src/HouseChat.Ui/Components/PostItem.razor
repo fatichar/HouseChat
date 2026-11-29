@@ -1,0 +1,61 @@
+<article class="hc-post @(Post.Author.Official is not null ? "is-official" : "")" id="post-@Post.Id">
+    <Avatar Name="@Post.Author.DisplayName" Key="@Post.Author.Handle" />
+    <div class="hc-post-body">
+        <div class="hc-post-head">
+            <span class="hc-handle">@Post.Author.Handle</span>
+            @if (Post.Author.Official is { } official)
+            {
+                <span class="hc-badge hc-badge-official">@Fmt.Official(official) ✓</span>
+            }
+            else if (Post.Author.Role is { } role)
+            {
+                <span class="hc-badge hc-hue-@Fmt.Hue(Post.Author.Handle)">@Fmt.Role(role)</span>
+            }
+            @if (Post.Rating is { } rating)
+            {
+                <span class="hc-stars" aria-label="@rating out of 5">@Fmt.Stars(rating)</span>
+            }
+            else if (ShowKind && Post.Kind is not PostKind.Comment)
+            {
+                <span class="hc-kind">@Fmt.Kind(Post.Kind)</span>
+            }
+            @if (ThreadTitle is not null)
+            {
+                <span class="hc-kind">in @ThreadTitle</span>
+            }
+        </div>
+        <p class="hc-text">@Post.Body</p>
+        <div class="hc-meta">
+            @if (Post.Kind == PostKind.Deal)
+            {
+                <span class="hc-deal">@Post.Joined in</span>
+            }
+            @if (Post.Helpful > 0)
+            {
+                <span>Helpful @Post.Helpful</span>
+            }
+            <time datetime="@Post.CreatedAt.ToString("O")" title="@Fmt.Date(Post.CreatedAt)">@Fmt.Ago(Post.CreatedAt)</time>
+            @if (Post.Edited)
+            {
+                <span>edited</span>
+            }
+        </div>
+        @if (Post.Replies.Count > 0)
+        {
+            <div class="hc-replies">
+                @foreach (var reply in Post.Replies)
+                {
+                    <PostItem Post="reply" />
+                }
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public PostView Post { get; set; } = default!;
+    /// <summary>Show "Question", "Update" etc. next to the name (single-thread pages).</summary>
+    [Parameter] public bool ShowKind { get; set; } = true;
+    /// <summary>Set on the "All" view of a project so readers see which topic a post is in.</summary>
+    [Parameter] public string? ThreadTitle { get; set; }
+}

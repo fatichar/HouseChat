@@ -1,0 +1,22 @@
+@if (Items.Count == 0)
+{
+    <p class="hc-pad hc-muted">@Empty</p>
+}
+else
+{
+    <div class="hc-posts">
+        @foreach (var post in Items)
+        {
+            <PostItem Post="post" ShowKind="@(Threads is null)" ThreadTitle="@ThreadTitle(post)" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PostView> Items { get; set; } = [];
+    /// <summary>Pass on mixed views so each post says which topic it's in.</summary>
+    [Parameter] public IReadOnlyList<ThreadSummary>? Threads { get; set; }
+    [Parameter] public string Empty { get; set; } = "No posts yet.";
+
+    private string? ThreadTitle(PostView post) => Threads?.FirstOrDefault(t => t.Key == post.ThreadKey)?.Title;
+}

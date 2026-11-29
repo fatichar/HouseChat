@@ -1,0 +1,114 @@
+using HouseChat.Domain;
+
+namespace HouseChat.Ui.Services;
+
+// View models the UI renders. None of them carries a flat number: Place.UnitNoPrivate
+// never leaves the data layer. Tests serialise every one of these to check that.
+
+public enum FeedFilter { All, Projects, Homes, UnderConstruction }
+
+public sealed record FeedQuery(string? Search = null, FeedFilter Filter = FeedFilter.All, string? Locality = null, int Page = 1);
+
+public sealed record FeedPage(IReadOnlyList<PlaceCard> Items, bool HasMore, IReadOnlyList<LocalityLink> Localities);
+
+public sealed record LocalityLink(string Slug, string Name, int Projects);
+
+public sealed record PlaceCard(
+    string Slug,
+    PlaceKind Kind,
+    string Title,
+    string? ParentTitle,
+    string LocalityName,
+    string? Builder,
+    PlaceStatus? Status,
+    DateOnly? Possession,
+    bool ReraVerified,
+    string? Config,
+    int PostCount,
+    int MemberCount,
+    double? Rating,
+    int ReviewCount,
+    PostSnippet? Latest);
+
+public sealed record PostSnippet(string AuthorHandle, string Body, DateTimeOffset At);
+
+public sealed record PlaceRef(string Slug, string Title);
+
+public sealed record PlaceDetail(
+    long Id,
+    string Slug,
+    PlaceKind Kind,
+    string Title,
+    PlaceRef? Parent,
+    string LocalityName,
+    string LocalitySlug,
+    string City,
+    string? Builder,
+    PlaceStatus? Status,
+    DateOnly? Possession,
+    string? ReraId,
+    bool Verified,
+    PlaceSource Source,
+    string? Config,
+    FactView? WorkDone,
+    double? Rating,
+    int ReviewCount,
+    int MemberCount,
+    int PostCount,
+    int UnitCount,
+    IReadOnlyList<FactGroup> Facts,
+    IReadOnlyList<ThreadSummary> Threads,
+    IReadOnlyList<OfficialKind> Officials);
+
+public sealed record FactGroup(string Name, IReadOnlyList<FactView> Facts);
+
+public sealed record FactView(string Key, string Value, PlaceSource Source, string? SourceUrl, DateTimeOffset AsOf);
+
+public sealed record ThreadSummary(string Key, string Title, string Blurb, int PostCount, PostSnippet? Latest = null);
+
+/// <summary>Result of opening a page by slug: the page, a redirect (merged or renamed), or nothing.</summary>
+public sealed record PlaceLookup(PlaceDetail? Place, string? RedirectToSlug)
+{
+    public static readonly PlaceLookup Missing = new(null, null);
+}
+
+public sealed record AuthorView(string DisplayName, string Handle, MembershipRole? Role, OfficialKind? Official);
+
+public sealed record PostView(
+    long Id,
+    PostKind Kind,
+    string? ThreadKey,
+    string Body,
+    int? Rating,
+    DateTimeOffset CreatedAt,
+    bool Edited,
+    AuthorView Author,
+    int Helpful,
+    int Joined,
+    IReadOnlyList<PostView> Replies);
+
+/// <summary>One message in a chat-style topic. Replies are messages too, quoting what they answer.</summary>
+public sealed record ChatMessage(
+    long Id,
+    PostKind Kind,
+    string Body,
+    int? Rating,
+    DateTimeOffset CreatedAt,
+    bool Edited,
+    AuthorView Author,
+    int Helpful,
+    int Joined,
+    PostSnippet? Quote);
+
+public sealed record UnitSummary(string Slug, string Title, string? Tower, int PostCount, int ReviewCount);
+
+public sealed record PeopleSummary(IReadOnlyList<RoleCount> Roles, IReadOnlyList<OfficialKind> Officials);
+
+public sealed record RoleCount(MembershipRole Role, int Count);
+
+/// <summary>Site-wide flags the layout needs. The host fills this from configuration.</summary>
+public sealed class SiteInfo
+{
+    /// <summary>True when the database holds made-up sample data; the layout shows a banner.</summary>
+    public bool SampleData { get; init; }
+}

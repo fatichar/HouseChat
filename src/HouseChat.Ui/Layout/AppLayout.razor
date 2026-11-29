@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+@inject SiteInfo Site
+
+<div class="hc-frame">
+    @if (Site.SampleData)
+    {
+        <div class="hc-sample" role="note">Sample data: every project, builder, person and post here is made up.</div>
+    }
+    @Body
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong. <a href="." class="reload">Reload</a>
+    <span class="dismiss">✕</span>
+</div>

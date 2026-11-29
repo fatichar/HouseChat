@@ -1,0 +1,7 @@
+<span class="hc-av hc-hue-@Fmt.Hue(Key ?? Name)" aria-hidden="true">@Fmt.Initials(Name)</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    /// <summary>What the colour is derived from; defaults to the name.</summary>
+    [Parameter] public string? Key { get; set; }
+}

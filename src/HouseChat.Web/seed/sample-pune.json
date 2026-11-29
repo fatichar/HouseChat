@@ -1,0 +1,268 @@
+// Development sample data. Every project, builder, person and post here is made up.
+// RERA numbers use the impossible prefix P000 so they can't be mistaken for real registrations.
+// Real launch data goes in a separate file with "source": "Rera" and a sourceUrl per project.
+{
+  "localities": [
+    { "slug": "kharadi", "name": "Kharadi", "city": "Pune" },
+    { "slug": "wagholi", "name": "Wagholi", "city": "Pune" },
+    { "slug": "hinjewadi", "name": "Hinjewadi", "city": "Pune" }
+  ],
+  "users": [
+    { "handle": "anita", "name": "Anita" },
+    { "handle": "rahul", "name": "Rahul" },
+    { "handle": "meera", "name": "Meera" },
+    { "handle": "priya", "name": "Priya" },
+    { "handle": "vikram", "name": "Vikram" },
+    { "handle": "sana", "name": "Sana" },
+    { "handle": "joseph", "name": "Joseph" },
+    { "handle": "devika", "name": "Devika" },
+    { "handle": "arjun", "name": "Arjun" },
+    { "handle": "sample_devs", "name": "Sample Developers" }
+  ],
+  "projects": [
+    {
+      "key": "riverstone",
+      "name": "Riverstone Heights",
+      "locality": "kharadi",
+      "rera": "P00000000001",
+      "builder": "Sample Developers",
+      "status": "UnderConstruction",
+      "possession": "2026-12-31",
+      "config": "2, 3 BHK",
+      "source": "Sample",
+      "asOf": "2026-10-14",
+      "facts": {
+        "Overview": { "Configurations": "2 and 3 BHK", "Towers": "13", "Units": "1,080", "Land area": "18 acres" },
+        "Construction": { "Work done": "62%", "Proposed completion": "Dec 2026", "Revised completion": "Jun 2027", "Last quarterly update": "Sep 2026" },
+        "Legal": { "RERA number": "P00000000001", "Promoter": "Sample Developers", "Approvals": "Commencement certificate, Environment clearance" },
+        "Amenities": { "Clubhouse": "Yes", "Swimming pool": "Yes", "Gym": "Yes", "Children's play area": "Yes", "EV charging": "Planned" }
+      },
+      "units": [
+        { "key": "c1203", "tower": "C", "unit": "1203", "config": "3 BHK",
+          "facts": { "Home": { "Carpet area": "1,180 sq ft", "Facing": "East", "Balconies": "2" } } },
+        { "key": "a0704", "tower": "A", "unit": "0704", "config": "2 BHK",
+          "facts": { "Home": { "Carpet area": "760 sq ft", "Facing": "North" } } },
+        { "key": "c0902", "tower": "C", "unit": "0902", "config": "2 BHK" }
+      ]
+    },
+    {
+      "key": "tamarind",
+      "name": "Tamarind Grove",
+      "locality": "kharadi",
+      "rera": "P00000000002",
+      "builder": "Example Realty",
+      "status": "UnderConstruction",
+      "possession": "2027-09-30",
+      "config": "1, 2 BHK",
+      "source": "Sample",
+      "asOf": "2026-10-02",
+      "facts": {
+        "Overview": { "Configurations": "1 and 2 BHK", "Towers": "4", "Units": "412" },
+        "Construction": { "Work done": "28%", "Proposed completion": "Sep 2027" },
+        "Legal": { "RERA number": "P00000000002", "Promoter": "Example Realty" },
+        "Amenities": { "Gym": "Yes", "Jogging track": "Yes" }
+      },
+      "units": [
+        { "key": "b1501", "tower": "B", "unit": "1501", "config": "2 BHK" }
+      ]
+    },
+    {
+      "key": "monsoon",
+      "name": "Monsoon Courtyard",
+      "locality": "kharadi",
+      "rera": "P00000000003",
+      "builder": "Demo Buildcon",
+      "status": "UnderConstruction",
+      "possession": "2026-06-30",
+      "config": "3, 4 BHK",
+      "source": "Sample",
+      "asOf": "2026-09-20",
+      "facts": {
+        "Overview": { "Configurations": "3 and 4 BHK", "Towers": "3", "Units": "240" },
+        "Construction": { "Work done": "88%", "Proposed completion": "Jun 2026", "Revised completion": "Mar 2027" },
+        "Legal": { "RERA number": "P00000000003", "Promoter": "Demo Buildcon" }
+      }
+    },
+    {
+      "key": "saffron",
+      "name": "Saffron Skyline",
+      "locality": "kharadi",
+      "rera": "P00000000004",
+      "builder": "Example Realty",
+      "status": "UnderConstruction",
+      "possession": "2028-03-31",
+      "config": "2, 3 BHK",
+      "source": "Sample",
+      "asOf": "2026-10-10",
+      "facts": {
+        "Overview": { "Configurations": "2 and 3 BHK", "Towers": "6", "Units": "720" },
+        "Construction": { "Work done": "9%", "Proposed completion": "Mar 2028" },
+        "Legal": { "RERA number": "P00000000004", "Promoter": "Example Realty" }
+      }
+    },
+    {
+      "key": "banyan",
+      "name": "Banyan Square",
+      "locality": "kharadi",
+      "rera": "P00000000005",
+      "builder": "Placeholder Infra",
+      "status": "Ready",
+      "possession": "2024-11-30",
+      "config": "2 BHK",
+      "source": "Sample",
+      "asOf": "2026-08-01",
+      "facts": {
+        "Overview": { "Configurations": "2 BHK", "Towers": "2", "Units": "160" },
+        "Construction": { "Work done": "100%", "Occupancy certificate": "Received Oct 2024" },
+        "Legal": { "RERA number": "P00000000005", "Promoter": "Placeholder Infra" }
+      }
+    },
+    {
+      "key": "peacock",
+      "name": "Peacock Meadows",
+      "locality": "wagholi",
+      "rera": "P00000000006",
+      "builder": "Demo Buildcon",
+      "status": "UnderConstruction",
+      "possession": "2027-03-31",
+      "config": "1, 2 BHK",
+      "source": "Sample",
+      "asOf": "2026-10-05",
+      "facts": {
+        "Overview": { "Configurations": "1 and 2 BHK", "Towers": "8", "Units": "960" },
+        "Construction": { "Work done": "41%", "Proposed completion": "Mar 2027" },
+        "Legal": { "RERA number": "P00000000006", "Promoter": "Demo Buildcon" }
+      }
+    },
+    {
+      "key": "indigo",
+      "name": "Indigo Fields",
+      "locality": "wagholi",
+      "rera": "P00000000007",
+      "builder": "Placeholder Infra",
+      "status": "UnderConstruction",
+      "possession": "2027-12-31",
+      "config": "2 BHK",
+      "source": "Sample",
+      "asOf": "2026-10-05",
+      "facts": {
+        "Overview": { "Configurations": "2 BHK", "Towers": "5", "Units": "500" },
+        "Construction": { "Work done": "17%" },
+        "Legal": { "RERA number": "P00000000007", "Promoter": "Placeholder Infra" }
+      }
+    },
+    {
+      "key": "copperleaf",
+      "name": "Copperleaf Towers",
+      "locality": "hinjewadi",
+      "rera": "P00000000008",
+      "builder": "Sample Developers",
+      "status": "UnderConstruction",
+      "possession": "2027-06-30",
+      "config": "2, 3 BHK",
+      "source": "Sample",
+      "asOf": "2026-09-28",
+      "facts": {
+        "Overview": { "Configurations": "2 and 3 BHK", "Towers": "7", "Units": "840" },
+        "Construction": { "Work done": "53%", "Proposed completion": "Jun 2027" },
+        "Legal": { "RERA number": "P00000000008", "Promoter": "Sample Developers" }
+      }
+    }
+  ],
+  "members": [
+    { "user": "anita", "place": "riverstone", "role": "Buyer" },
+    { "user": "vikram", "place": "riverstone", "role": "Buyer" },
+    { "user": "sana", "place": "riverstone", "role": "Resident" },
+    { "user": "joseph", "place": "riverstone", "role": "Prospect" },
+    { "user": "devika", "place": "riverstone", "role": "Buyer" },
+    { "user": "meera", "place": "riverstone", "role": "Buyer" },
+    { "user": "sample_devs", "place": "riverstone", "role": "Visitor" },
+    { "user": "rahul", "place": "riverstone/c1203", "role": "Tenant" },
+    { "user": "priya", "place": "riverstone/c1203", "role": "Owner" },
+    { "user": "meera", "place": "riverstone/c1203", "role": "Buyer" },
+    { "user": "joseph", "place": "riverstone/a0704", "role": "Prospect" },
+    { "user": "arjun", "place": "tamarind", "role": "Buyer" },
+    { "user": "devika", "place": "tamarind", "role": "Prospect" },
+    { "user": "vikram", "place": "monsoon", "role": "Buyer" },
+    { "user": "sana", "place": "banyan", "role": "Resident" },
+    { "user": "rahul", "place": "banyan", "role": "Tenant" },
+    { "user": "arjun", "place": "peacock", "role": "Buyer" },
+    { "user": "meera", "place": "copperleaf", "role": "Prospect" }
+  ],
+  "officials": [
+    { "user": "sample_devs", "place": "riverstone", "kind": "Builder" },
+    { "user": "priya", "place": "riverstone/c1203", "kind": "Owner" }
+  ],
+  "posts": [
+    { "place": "riverstone", "thread": "progress", "user": "anita", "kind": "Update", "hoursAgo": 2,
+      "body": "Tower C slab 14 cast today. Builder says Tower A goes first for the occupancy certificate.",
+      "helpful": ["vikram", "devika", "meera", "joseph"],
+      "replies": [
+        { "user": "sample_devs", "hoursAgo": 1, "body": "Confirming: the Tower A occupancy certificate application was filed on 12 Nov.", "helpful": ["anita", "vikram"] },
+        { "user": "vikram", "hoursAgo": 0.5, "body": "Any date for Tower C then? The RERA page still says Dec 2026." }
+      ] },
+    { "place": "riverstone", "thread": "progress", "user": "devika", "kind": "Update", "hoursAgo": 50,
+      "body": "Site visit Saturday: Tower B plastering is on floors 6 to 9. Lifts aren't installed yet.",
+      "helpful": ["anita"] },
+    { "place": "riverstone", "thread": "deals", "user": "vikram", "kind": "Deal", "hoursAgo": 20,
+      "body": "Group quote for modular kitchens: 3 vendors so far. Reply if you're in. With 15 flats we get roughly 18% off.",
+      "joined": ["anita", "devika", "meera", "joseph", "sana", "rahul"],
+      "replies": [
+        { "user": "meera", "hoursAgo": 18, "body": "In. Tower C, 3 BHK. Can we include wardrobes in the same quote?" }
+      ] },
+    { "place": "riverstone", "thread": "issues", "user": "sana", "kind": "Comment", "hoursAgo": 30,
+      "body": "Tower A residents: the water tanker came twice this week. Is the municipal connection still pending?",
+      "helpful": ["rahul"],
+      "replies": [
+        { "user": "sample_devs", "hoursAgo": 26, "body": "The connection is approved. Pipeline work at the main gate starts next week." }
+      ] },
+    { "place": "riverstone", "thread": "general", "user": "joseph", "kind": "Question", "hoursAgo": 6,
+      "body": "Thinking of booking a 2 BHK in Tower D. How has the payment-linked schedule worked for those who booked last year?",
+      "replies": [
+        { "user": "anita", "hoursAgo": 5, "body": "Demand letters have matched the slab progress so far. Keep the photos from each visit." }
+      ] },
+    { "place": "riverstone", "thread": "reviews", "user": "sana", "kind": "Review", "rating": 4, "hoursAgo": 120,
+      "body": "Living in Tower A for 6 months. Good layout and light. Clubhouse still not open, and the approach road floods in heavy rain.",
+      "helpful": ["joseph", "anita", "devika"] },
+    { "place": "riverstone", "thread": "reviews", "user": "anita", "kind": "Review", "rating": 3, "hoursAgo": 200,
+      "body": "Construction quality looks fine on visits, but the timeline has slipped twice. Communication improved this year." },
+    { "place": "riverstone", "thread": "reviews", "user": "vikram", "kind": "Review", "rating": 4, "hoursAgo": 300,
+      "body": "Booked in 2024. Payment process has been clean and documents came on time." },
+
+    { "place": "riverstone/c1203", "user": "rahul", "kind": "Review", "rating": 4, "hoursAgo": 10,
+      "body": "Great light. Water pressure weak after 8 pm.",
+      "helpful": ["meera"],
+      "replies": [
+        { "user": "priya", "hoursAgo": 8, "body": "A booster pump was fitted in October, so it should be fixed now." }
+      ] },
+    { "place": "riverstone/c1203", "user": "meera", "kind": "Question", "hoursAgo": 4,
+      "body": "Is the balcony slab sloped correctly? Ours in Tower C pools water." },
+    { "place": "riverstone/a0704", "user": "joseph", "kind": "Question", "hoursAgo": 70,
+      "body": "Is the north-facing 2 BHK in Tower A noisy from the main road?" },
+
+    { "place": "tamarind", "thread": "progress", "user": "arjun", "kind": "Update", "hoursAgo": 14,
+      "body": "Excavation done for Tower 3. Tower 1 at plinth level.",
+      "helpful": ["devika"] },
+    { "place": "tamarind", "thread": "general", "user": "devika", "kind": "Question", "hoursAgo": 40,
+      "body": "Is the school bus route from EON IT Park side confirmed for this project?" },
+
+    { "place": "monsoon", "thread": "progress", "user": "vikram", "kind": "Update", "hoursAgo": 9,
+      "body": "Revised completion is now Mar 2027 on the RERA page. Originally Jun 2026.",
+      "helpful": ["anita"],
+      "replies": [
+        { "user": "anita", "hoursAgo": 7, "body": "Worth asking about compensation for the delay. Anyone checked the agreement clause?" }
+      ] },
+
+    { "place": "banyan", "thread": "issues", "user": "rahul", "kind": "Comment", "hoursAgo": 90,
+      "body": "Lift 2 in Tower B has been down for 4 days. Society says the part is on order." },
+    { "place": "banyan", "thread": "reviews", "user": "sana", "kind": "Review", "rating": 5, "hoursAgo": 400,
+      "body": "Small society, well run. Maintenance is reasonable and the committee answers quickly." },
+
+    { "place": "peacock", "thread": "deals", "user": "arjun", "kind": "Deal", "hoursAgo": 60,
+      "body": "Pooling for rooftop solar on Tower 4. Need 20 flats for the vendor's bulk price.",
+      "joined": ["devika"] },
+
+    { "place": "copperleaf", "thread": "general", "user": "meera", "kind": "Question", "hoursAgo": 100,
+      "body": "How is the traffic from Phase 2 to Wakad at office hours these days?" }
+  ]
+}
