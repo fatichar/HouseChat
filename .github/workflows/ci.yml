@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      # Data tests start Postgres via Testcontainers (Docker is available on ubuntu-latest).
+      - run: dotnet test --no-build -c Release --logger "console;verbosity=normal"
+      - name: Migrations are up to date with the model
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes -p src/HouseChat.Data -s src/HouseChat.Data
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target web -t housechat-web .
+      - run: docker build --target ingest -t housechat-ingest .

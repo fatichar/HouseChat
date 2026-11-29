@@ -1,0 +1,177 @@
+using HouseChat.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace HouseChat.Data;
+
+public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Locality> Localities => Set<Locality>();
+    public DbSet<Place> Places => Set<Place>();
+    public DbSet<PlaceFact> PlaceFacts => Set<PlaceFact>();
+    public DbSet<PlaceAlias> PlaceAliases => Set<PlaceAlias>();
+    public DbSet<Membership> Memberships => Set<Membership>();
+    public DbSet<PlaceOfficial> PlaceOfficials => Set<PlaceOfficial>();
+    public DbSet<DiscussionThread> Threads => Set<DiscussionThread>();
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<Reaction> Reactions => Set<Reaction>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<Merge> Merges => Set<Merge>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        // Enums stored as their names ("Project", "Review") so rows read clearly in psql and in filters below.
+        configurationBuilder.Properties<PlaceKind>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<PlaceStatus>().HaveConversion<string>().HaveMaxLength(30);
+        configurationBuilder.Properties<PlaceSource>().HaveConversion<string>().HaveMaxLength(10);
+        configurationBuilder.Properties<MembershipRole>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<OfficialKind>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<OfficialStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<PostKind>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<ReactionType>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<ReportKind>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<ReportStatus>().HaveConversion<string>().HaveMaxLength(20);
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        var b = modelBuilder;
+        b.HasPostgresExtension("pg_trgm");
+
+        b.Entity<User>(e =>
+        {
+            e.HasIndex(x => x.FirebaseUid).IsUnique();
+            e.HasIndex(x => x.Handle).IsUnique();
+            e.Property(x => x.DisplayName).HasMaxLength(80);
+            e.Property(x => x.Handle).HasMaxLength(30);
+        });
+
+        b.Entity<Locality>(e =>
+        {
+            e.HasIndex(x => x.Slug).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.City).HasMaxLength(60);
+            e.Property(x => x.Slug).HasMaxLength(80);
+        });
+
+        b.Entity<Place>(e =>
+        {
+            // The core guarantee: one place, one post.
+            e.HasIndex(x => x.CanonicalKey).IsUnique();
+            e.HasIndex(x => x.PublicSlug).IsUnique();
+            e.HasIndex(x => x.ReraId).IsUnique().HasFilter("rera_id IS NOT NULL");
+            e.HasIndex(x => x.ParentId);
+            e.HasIndex(x => x.LocalityId);
+            // Fuzzy "did you mean" while adding a place.
+            e.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+
+            e.Property(x => x.CanonicalKey).HasMaxLength(200);
+            e.Property(x => x.PublicSlug).HasMaxLength(120);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.ReraId).HasMaxLength(30);
+            e.Property(x => x.Tower).HasMaxLength(30);
+            e.Property(x => x.UnitNoPrivate).HasMaxLength(30);
+            e.Property(x => x.Builder).HasMaxLength(200);
+            e.Property(x => x.Config).HasMaxLength(40);
+            e.Ignore(x => x.DisplayName);
+
+            e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Locality).WithMany().HasForeignKey(x => x.LocalityId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
+            e.HasMany(x => x.Threads).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Facts).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+
+            e.ToTable(t => t.HasCheckConstraint("ck_places_unit_has_parent",
+                "kind = 'Project' OR unit_no_private IS NULL OR parent_id IS NOT NULL"));
+        });
+
+        b.Entity<PlaceFact>(e =>
+        {
+            e.HasIndex(x => new { x.PlaceId, x.Group, x.Key, x.Source }).IsUnique();
+            e.Property(x => x.Group).HasMaxLength(40);
+            e.Property(x => x.Key).HasMaxLength(80);
+        });
+
+        b.Entity<PlaceAlias>(e =>
+        {
+            e.HasKey(x => x.Slug);
+            e.Property(x => x.Slug).HasMaxLength(120);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Membership>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.PlaceId });
+            e.HasIndex(x => x.PlaceId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PlaceOfficial>(e =>
+        {
+            e.HasIndex(x => new { x.PlaceId, x.UserId, x.Kind }).IsUnique();
+            e.Property(x => x.EvidenceRef).HasMaxLength(300);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.VerifiedById).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<DiscussionThread>(e =>
+        {
+            e.ToTable("threads");
+            e.HasIndex(x => new { x.PlaceId, x.Key }).IsUnique();
+            e.Property(x => x.Key).HasMaxLength(30);
+            e.Property(x => x.Title).HasMaxLength(80);
+            e.Property(x => x.Blurb).HasMaxLength(200);
+        });
+
+        b.Entity<Post>(e =>
+        {
+            e.HasIndex(x => new { x.ThreadId, x.CreatedAt });
+            e.HasIndex(x => new { x.PlaceId, x.CreatedAt });
+            // One top-level review per person per place: they edit it, not stack them.
+            e.HasIndex(x => new { x.PlaceId, x.UserId }).IsUnique()
+                .HasFilter("kind = 'Review' AND parent_id IS NULL AND deleted_at IS NULL")
+                .HasDatabaseName("ux_posts_one_review_per_user");
+            e.Property(x => x.Body).HasMaxLength(5000);
+            e.HasOne<DiscussionThread>().WithMany().HasForeignKey(x => x.ThreadId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Post>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_posts_rating_range", "rating IS NULL OR rating BETWEEN 1 AND 5");
+                t.HasCheckConstraint("ck_posts_rating_only_reviews", "rating IS NULL OR kind = 'Review'");
+            });
+        });
+
+        b.Entity<Reaction>(e =>
+        {
+            e.HasKey(x => new { x.PostId, x.UserId, x.Type });
+            e.HasOne<Post>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Report>(e =>
+        {
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.Property(x => x.Note).HasMaxLength(1000);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ReporterId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.HandledById).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.OtherPlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Post>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Merge>(e =>
+        {
+            e.Property(x => x.SummaryJson).HasColumnType("jsonb");
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.FromPlaceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.IntoPlaceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.ModeratorId).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

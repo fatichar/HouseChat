@@ -1,0 +1,64 @@
+# Production-shaped stack for the VPS. For local development run only Postgres:
+#   docker compose up -d postgres
+# then `dotnet run --project src/HouseChat.Web`.
+name: housechat
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: housechat
+      POSTGRES_USER: housechat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-housechat}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"   # localhost only; 5433 avoids a local Postgres install
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U housechat -d housechat"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: { context: ., target: web }
+    image: housechat-web
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      ConnectionStrings__HouseChat: Host=postgres;Database=housechat;Username=housechat;Password=${POSTGRES_PASSWORD:-housechat}
+      Database__MigrateOnStartup: "true"
+    profiles: [app]
+
+  ingest:
+    build: { context: ., target: ingest }
+    image: housechat-ingest
+    restart: unless-stopped
+    depends_on:
+      web: { condition: service_started }   # web applies migrations first
+    environment:
+      ConnectionStrings__HouseChat: Host=postgres;Database=housechat;Username=housechat;Password=${POSTGRES_PASSWORD:-housechat}
+      Ingest__Enabled: ${INGEST_ENABLED:-false}
+    profiles: [app]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      HOUSECHAT_DOMAIN: ${HOUSECHAT_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    profiles: [app]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,309 @@
+# HouseChat: design (MVP)
+
+Status: approved; M0 built · 2026-11-29
+
+## 1. What it is
+
+HouseChat gives every real-estate project and every individual property exactly one page, and puts a discussion under it. Think Instagram-style posts, not a classifieds portal: one card per place in a clean feed, with the people involved (residents, owners, tenants, booked buyers, house hunters, and later builders) talking underneath.
+
+The problem it fixes: portals like 99acres make one page per *ad*. The sample 99acres listing shows "Geras Planet of Joy Rent: 146 Properties". That's 146 fragmented pages for one society, each with about 30 flat fields, repeated dealer calls to action, and gated photos. Conversation about the place has no home.
+
+### Principles
+
+1. **One place, one post.** The database enforces identity; the UI never offers a way to create a second post.
+2. **Chat is the product.** No offers, prices, or broker listings in the MVP.
+3. **Calm by default.** Few fields, grouped and collapsed. No ads, no lead-capture popups.
+4. **Who's speaking matters.** Every post carries the author's relation to the place (owner, tenant, booked buyer, and so on).
+5. **Private by default.** Flat numbers are never shown publicly.
+
+## 2. MVP scope
+
+**In**
+- Pune, starting with 2 or 3 micro-markets (Kharadi, Wagholi, Hinjewadi).
+- Under-construction projects seeded from MahaRERA.
+- Flats inside those projects, created by users on demand.
+- Feed, search, project page, property page.
+- Join a page with a role, post, reply, mark posts helpful.
+- Group-deal posts with an "I'm in" count.
+- Add a place, with the duplicate check described in section 5.
+- Report a duplicate, and a moderator queue to merge.
+- Google sign-in through Firebase Auth. Phone sign-in comes later.
+- Installable web app (PWA).
+
+**Out (designed for, built later)**
+- Verified owners and builder officials (section 4.4).
+- Native app (MAUI).
+- Old and unregistered societies, and independent houses at scale.
+- Photos beyond a single cover image per page (open question Q3).
+- Monetisation.
+- Rent and sale offers.
+
+## 3. Information architecture
+
+```
+Locality ── Project (society / township)  ── one page, 5 fixed topic threads
+                 └── Property (a flat)    ── one page, 1 thread with tagged posts
+          └── Property (independent house / plot, later)
+```
+
+### 3.1 Threads: the hybrid model
+
+| Page | Threads | Why |
+|---|---|---|
+| Project | General · Construction and handover · Group deals · Issues and maintenance · Reviews | Enough traffic to need separation. The set is fixed so users can't fragment it. |
+| Property | One "Discussion" thread. Posts are tagged review, question, update, or comment, with filter chips. | Low traffic. Splitting it would leave empty rooms. |
+
+- **Reviews:** one rated review (1 to 5 stars) per user per page. Users can edit their review but can't stack a second one.
+- **Group deals:** a post kind with a live "I'm in" count. Coordination (vendor quotes and so on) happens in replies.
+- **Replies:** one level deep, as on Instagram. Deeper nesting hurts readability on mobile.
+
+### 3.2 Screens
+
+The approved mockups are from the 2026-11-29 discussion.
+
+1. **Feed:** cards showing cover, name, locality and builder, status, counts, the latest post, and "View all N posts". Filters: All, Projects, Homes, Under construction. Search covers name, locality, builder, and RERA number.
+2. **Project:** header with RERA badge, possession date, % built, and rating. "Join as …" button. Tabs: Discuss · Details · Units · People. Discuss shows thread chips plus the post list.
+3. **Property:** header shows "Tower C · floor 12 · 3 BHK" (never the flat number). Details sit in collapsed groups (Home, Building and society), followed by the single thread.
+4. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists.
+5. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
+
+### 3.3 Details: grouped, not a wall of fields
+
+| Group | Project | Property |
+|---|---|---|
+| Overview | Config (2/3 BHK), towers, units, land area, possession | Config, carpet area, facing, floor band |
+| Construction | RERA %, quarterly updates, revised dates | n/a |
+| Legal | RERA number, promoter, approvals | n/a (inherits from the project) |
+| Amenities | Collapsed checklist | n/a (inherits) |
+
+Each group is a collapsed `<details>` section. Every fact shows where it came from: "From MahaRERA, 2026-10-14", or "Added by @user".
+
+## 4. Domain model
+
+### 4.1 Tables (Postgres)
+
+```
+users            id, firebase_uid (unique), display_name, handle (unique), avatar_url, created_at, is_moderator
+localities       id, name, city, slug (unique)
+
+places           id, kind ('project' | 'property'),
+                 canonical_key (unique),              -- see section 5
+                 public_slug (unique),                -- never contains a flat number
+                 name, parent_id → places, locality_id,
+                 rera_id (unique, nullable),
+                 tower, floor, unit_no_private,       -- unit_no_private is never rendered
+                 config, status, possession_date,
+                 source ('rera' | 'user'), verified, created_by, created_at,
+                 merged_into_id → places (nullable) -- set when merged away
+
+place_facts     place_id, group, key, value, source, as_of     -- grouped details
+place_aliases   slug (unique) → place_id           -- old slugs redirect after merges/renames
+
+memberships      user_id, place_id, role, created_at        PK(user_id, place_id)
+                 role ∈ owner | resident | tenant | buyer | prospect | visitor
+
+place_officials place_id, user_id, kind ('owner' | 'builder'),
+                 status ('pending' | 'verified' | 'revoked'),
+                 evidence_ref, verified_by, verified_at      -- section 4.4
+
+threads          id, place_id, key, title, sort             UNIQUE(place_id, key)
+posts            id, thread_id, place_id, user_id, parent_id,
+                 kind ('comment' | 'review' | 'question' | 'update' | 'deal'),
+                 body, rating (1..5, reviews only), created_at, edited_at, deleted_at
+                 UNIQUE(place_id, user_id) WHERE kind = 'review' AND parent_id IS NULL
+reactions        post_id, user_id, type ('helpful' | 'join')  PK(post_id, user_id, type)
+
+reports          id, reporter_id, kind ('duplicate' | 'abuse' | 'wrong_info'),
+                 place_id, other_place_id (duplicates), post_id (abuse), note,
+                 status ('open' | 'merged' | 'rejected'), handled_by, handled_at
+merges           id, from_place_id, into_place_id, moderator_id, at, summary_json
+```
+
+### 4.2 Roles vs officials
+
+- **Membership role:** self-declared, one per user per page. It drives the badge on every post ("Tenant", "Booked buyer").
+- **Official:** a verified relationship that we grant (see section 4.4). It sits on top of the membership role.
+
+### 4.3 Privacy of flat numbers
+
+- `unit_no_private` is stored so the duplicate check works, but it's never rendered, returned by the API, or put in a URL.
+- Pages show the tower, a floor band (exact floor by default, or "floors 10–14" for small buildings; open question Q5), and the configuration.
+- Typing the exact flat number in "Add a place" or search finds the right page, but the result is shown without the number.
+- Public slugs use an opaque suffix, for example `/riverstone-heights/c-12-3bhk-k7q2`.
+
+### 4.4 Verified officials (designed now, built later)
+
+- A property's **verified owner** and a project's **builder representative** both use the same mechanism: `place_officials`.
+- **How it looks:** their posts get a distinct badge, and their replies are visually set apart. The page header shows "Owner responds here" or "Builder responds here".
+- **What they can't do:** delete, hide, reorder, or pin other people's posts. They get no extra moderation power.
+- **Notifications:** they're notified of new questions on their page.
+- **Verification (later):** for owners, a document (sale agreement or tax bill) reviewed by a moderator. For builders, an email on the builder's domain plus a manual check.
+- **MVP work:** create the table and the badge rendering; leave the verification flow out.
+
+## 5. Identity and duplicate prevention
+
+Every create goes through `CanonicalKey(input)`, and `places.canonical_key` is unique. If a create collides on that key, it returns the existing page instead of making a new one.
+
+| Kind | Key |
+|---|---|
+| RERA project | `rera:{normalised RERA number}` |
+| Other project | `proj:{city}:{locality}:{normalised name}` |
+| Flat | `unit:{projectId}:{normalised tower}:{normalised flat number}` |
+| Independent house (later) | `addr:{city}:{locality}:{normalised address}`, later a map pin or survey number |
+
+**Normalisation rules**
+- Names: lowercase; strip punctuation and filler words ("the", "apartments", "CHS", "residency"); turn "&" into "and".
+- Towers: "Tower A", "Wing-A", "A wing", and "Bldg A" all become `a`.
+- Flat numbers: "Flat 1203", "C-1203", and "#1203" with tower C all become `1203`.
+
+**Fuzzy "did you mean":** Postgres `pg_trgm` similarity on the name, filtered to the same locality, runs live while the user types. A match of 0.5 or more is shown before the user can continue.
+
+**When a duplicate slips through:** any user can report it, and a moderator merges the two. The merge runs in one transaction:
+1. Re-point the from-page's posts, memberships, and reactions to the surviving page. For reviews, if a user has one on both pages, keep the newer and archive the other.
+2. Merge the threads by key.
+3. Set `merged_into_id` on the old page.
+4. Add the old slug to `place_aliases`, so links already shared on WhatsApp redirect with a 301.
+5. Write a `merges` row so the merge can be audited and undone by hand.
+
+## 6. Architecture (.NET 10 LTS)
+
+```
+HouseChat.sln
+├─ src/HouseChat.Domain      entities, canonical-key rules, policies (no dependencies)
+├─ src/HouseChat.Data        EF Core 10 + Npgsql, migrations, pg_trgm queries
+├─ src/HouseChat.Ui          Razor Class Library: all pages/components, shared web+MAUI
+├─ src/HouseChat.Web         ASP.NET Core host: Blazor Web App, minimal API, SignalR hub, auth
+├─ src/HouseChat.Ingest      worker: MahaRERA import / refresh (scheduled)
+├─ src/HouseChat.App         .NET MAUI Blazor Hybrid shell (later; reuses HouseChat.Ui)
+└─ tests/                    xUnit: canonical keys, merge, privacy (flat no. never serialised)
+```
+
+### 6.1 Rendering
+
+| Surface | Blazor render mode | Why |
+|---|---|---|
+| Feed, project and property pages | Static server rendering, with streaming | Fast first load and SEO: people google "<society> reviews" |
+| Composer, reactions, live new posts | Interactive Server, on just those components | Live updates over the SignalR circuit with no client download |
+| MAUI app (later) | Blazor Hybrid using the same `HouseChat.Ui` components | One UI codebase |
+
+**Rule for shared components:** components in `HouseChat.Ui` depend only on interfaces such as `IFeedService`, `IDiscussionService`, and `IPlaceService`.
+- The web host implements them against EF Core directly.
+- MAUI implements them over HTTP against the minimal API in `HouseChat.Web`.
+- This is what keeps MAUI possible later without a rewrite.
+
+### 6.2 Auth: Firebase Authentication (Google sign-in now, phone later)
+
+Firebase is only the identity provider. Sessions and users stay in our own app and database.
+
+**Web sign-in flow**
+1. The sign-in page loads the Firebase JS SDK through a small JS interop module and shows "Continue with Google".
+2. The browser gets a Firebase ID token and POSTs it to `/auth/session`.
+3. The server verifies the token with the `FirebaseAdmin` .NET SDK.
+4. The server finds or creates the local `users` row (keyed by `firebase_uid`) and issues an ASP.NET Core auth cookie.
+5. From then on, Blazor only ever sees our cookie, never the Firebase token.
+
+**MAUI (later):** native Google or Firebase sign-in, then the same token exchange, which returns a bearer token.
+
+**Phone sign-in:** Firebase phone auth, switched on later with no new design work.
+- Firebase sends the SMS itself from Google's sender, so we don't do DLT registration (this matches the VeganAdda experience). The trade-off is that we can't use our own sender ID.
+- Cost: India is $0.07 per SMS after the first 10 per day, and every send is billed, even codes nobody enters.
+- Guardrails when it's switched on:
+  - SMS region policy set to allow India only.
+  - App Check / reCAPTCHA turned on.
+  - A daily budget alert.
+  - Google stays the default option.
+- Firebase's SIM-based Phone Number Verification (no SMS) went GA in 2026, but its supported-carrier list doesn't include India yet. Revisit later.
+
+**Cost of Google sign-in:** free on the Firebase Auth tier.
+
+**Development:** a dev-only login picker, compiled out of Release builds.
+
+**Storage:** we keep `firebase_uid`, display name, and avatar. Email and phone stay with Firebase unless we need them later.
+
+### 6.3 Realtime
+
+- One SignalR group per page.
+- New posts and reactions are pushed to viewers of that page.
+- The web app gets this over the Interactive Server circuit; MAUI connects to the hub directly.
+
+## 7. Data sourcing
+
+1. **MahaRERA (primary, projects):**
+   - Data: project name, promoter, RERA number, location, towers, units, proposed and revised completion dates, quarterly progress.
+   - The import worker upserts by RERA number. It only ever writes `place_facts` with `source='rera'`, and never touches discussion.
+   - **Terms (checked 2026-11-29):**
+     - MahaRERA's copyright policy allows reproducing portal material free of charge without specific permission. The conditions: reproduce it accurately, don't use it in a derogatory or misleading context, and acknowledge the source prominently.
+     - The Terms & Conditions say nothing about automated access.
+     - `robots.txt` returned 403, so it couldn't be read.
+     - The project search list (about 49.5k registered projects) is public, with no login.
+   - **Ingest rules that follow from this:**
+     - Only fetch the launch districts (Pune).
+     - At most 1 request every few seconds, off-peak, with responses cached.
+     - Store the source URL and fetch date with every fact.
+     - Show "Source: MahaRERA" on every page that uses the data.
+     - Never edit RERA facts. User corrections live beside them, labelled as user-added.
+     - If a CAPTCHA, login, or block appears, the job stops. It never tries to get around one.
+   - **Optional:** email MahaRERA describing the use, to get written confirmation before scaling past Pune.
+   - **Fallback:** curate the few hundred launch projects by hand from the same public pages.
+2. **OpenStreetMap:** locality boundaries and project pins (ODbL, with attribution).
+3. **Users:** flats, plus corrections through "wrong info" reports.
+4. **Not used:** 99acres, MagicBricks, and other portals. Their terms forbid scraping, they block bots, and their data is the duplicated mess we're replacing.
+
+**Hook for first users:** "Every MahaRERA project in Kharadi, Wagholi, and Hinjewadi already has a page. Find yours and track possession, progress, and delays in one place, with other buyers."
+- Seed each launch project with its RERA facts, so no page is ever empty.
+- Distribute links in existing buyer WhatsApp groups.
+
+## 8. Hosting (your VPS)
+
+```
+docker compose:
+  caddy      :443, automatic TLS, reverse proxy, static file caching
+  web        HouseChat.Web (ASP.NET Core, Kestrel)
+  ingest     HouseChat.Ingest (scheduled)
+  postgres   16+, with pg_trgm; volume on local disk
+```
+
+- **Backups:** nightly `pg_dump`, encrypted and copied off the server (R2 or Backblaze B2), keeping 14 daily and 8 weekly copies. Run a restore drill once a month.
+- **Media:** covers go to R2 or B2 object storage, not the VPS disk.
+- **Operations:** an uptime check, unattended security upgrades, and logs shipped off the box.
+- **Sizing:** 2 vCPU and 4 GB RAM is comfortable; 2 GB works if Postgres is tuned down.
+- **Legal:** a grievance-officer contact page and email, as required for intermediaries under India's IT Rules 2021. It's just a page, not a feature.
+
+## 9. Milestones
+
+| # | Outcome |
+|---|---|
+| M0 | Solution skeleton, Docker Compose, CI, Postgres migrations, canonical-key library with tests |
+| M1 | Read-only site: feed, search, project and property pages from seeded data (hand-curated Kharadi set) |
+| M2 | Google sign-in (Firebase), join with role, post, reply, helpful reactions, reviews, group deals, live updates |
+| M3 | Add a place with live duplicate check; flats under projects; privacy rules enforced and tested |
+| M4 | Reports, moderator queue, merge with redirects |
+| M5 | MahaRERA ingest for the launch micro-markets, PWA install, deploy to VPS, soft launch |
+| Later | Verified officials, MAUI app, old societies (OSM), independent houses, photos, monetisation |
+
+## 10. Decisions log
+
+| Topic | Decision |
+|---|---|
+| Threads | Hybrid: fixed topics for projects, single thread for properties |
+| Offers / brokers | Not in MVP. Chat is the USP. |
+| Builder accounts | Only once there are enough users; designed now as `place_officials` |
+| Verified owners | Same mechanism as builders; built later |
+| Duplicates | Anyone reports, moderator merges, old links redirect |
+| Old societies | Seeded later; launch with under-construction projects |
+| Moderation weighting / takedown flow | Not at day one |
+| Monetisation | After traction |
+| Flat numbers | Never public |
+| Stack | .NET 10: Blazor Web App now, MAUI Blazor Hybrid later, Postgres |
+| Hosting | Your own VPS with Docker Compose |
+| Sign-in | Firebase Auth: Google now, phone OTP later (no DLT; $0.07/SMS) |
+| RERA data | Reuse allowed with prominent attribution; polite, district-scoped ingest |
+
+## 11. Open questions
+
+1. **Resolved: MahaRERA.** Reuse is allowed with attribution; ingest politely (section 7).
+2. **Resolved: sign-in.** Firebase Auth with Google sign-in for the MVP; Firebase phone auth later (section 6.2).
+3. **Photos in the MVP:** only the cover image, or let users attach construction-progress photos? Progress photos are a strong hook for under-construction buyers but need moderation and storage.
+4. **Moderators:** who are they at launch (you, plus trusted early users)?
+5. **Floor privacy:** in small buildings with few flats per floor, tower plus floor may still identify the flat. Should we show a floor band there?
+6. **Handles:** real names or pseudonyms? Pseudonyms make people more candid; real names build more trust.
