@@ -1,0 +1,59 @@
+name: housechat
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: "3"}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: housechat
+      POSTGRES_USER: housechat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U housechat -d housechat"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  web:
+    image: ${WEB_IMAGE:?Set WEB_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: &database
+        ConnectionStrings__HouseChat: Host=postgres;Database=housechat;Username=housechat;Password=${POSTGRES_PASSWORD}
+      Hosting__TrustedProxy: 172.30.88.1
+      AllowedHosts: housechat.in;www.housechat.in;localhost;127.0.0.1
+    ports:
+      - "127.0.0.1:${APP_PORT:-5082}:8080"
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
+    logging: *logging
+
+  ingest:
+    image: ${INGEST_IMAGE:?Set INGEST_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *database
+      Ingest__Enabled: ${INGEST_ENABLED:-false}
+    logging: *logging
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.88.0/24
+          gateway: 172.30.88.1
+
+volumes:
+  pgdata:
+  keys:

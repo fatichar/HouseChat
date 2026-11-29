@@ -54,13 +54,21 @@ CI fails if the model has changes that no migration covers.
 
 ## Deploy to the VPS
 
-1. Install Docker, clone the repo, copy `.env.example` to `.env` and fill it in.
-2. Point the domain's DNS at the VPS.
-3. Start the stack:
+GitHub Actions tests the code and starts the production Compose stack on the runner.
+Successful `master` builds publish the web and ingest images to GHCR and deploy
+their digests over SSH. The GitHub `Prod` environment uses
+`VPS_SSH_PRIVATE_KEY` and `VPS_SSH_KNOWN_HOSTS`. Install
+`deploy/ssh-deploy.sh` as the root-owned forced command for that key. It fetches
+the deployment files for the current `master` commit directly from GitHub.
 
-   ```powershell
-   docker compose --profile app up -d --build
-   ```
+The VPS stores its mode-600 `.env` under `/opt/housechat`. Each release has a
+directory under `/opt/housechat/releases`, and `/opt/housechat/current` points
+to the last healthy release. PostgreSQL and the ASP.NET Core key ring use
+persistent volumes. The rollout stops the app and writes a database backup under
+`/opt/housechat/backups` before applying pending migrations. A failed rollout
+after migration requires an operator to review schema compatibility before
+restoring an earlier release.
 
-   Caddy gets the TLS certificate automatically. The web container applies migrations on start.
-4. Schedule `deploy/backup.sh` nightly and copy `deploy/backups/` off the server.
+Host Nginx proxies to `127.0.0.1:5082` with WebSocket support. The two Nginx
+files in `deploy/` cover the Certbot webroot and the TLS proxy for
+`housechat.in`, with `www.housechat.in` redirecting to the apex.

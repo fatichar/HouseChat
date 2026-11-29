@@ -1,10 +1,15 @@
 #!/usr/bin/env sh
 # Nightly Postgres backup. Run from cron on the VPS, e.g.:
-#   15 2 * * *  cd /opt/housechat && ./deploy/backup.sh >> /var/log/housechat-backup.log 2>&1
-# Then copy deploy/backups/ off the server (rclone to R2/B2) and prune old files.
+# See README.md for the production Compose settings.
 set -eu
-mkdir -p deploy/backups
+umask 077
+directory=${1:-deploy/backups}
+mkdir -p "$directory"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-docker compose exec -T postgres pg_dump -U housechat -d housechat --format=custom > "deploy/backups/housechat-$stamp.dump"
-find deploy/backups -name 'housechat-*.dump' -mtime +14 -delete
-echo "backup ok: housechat-$stamp.dump"
+temporary=$(mktemp "$directory/.housechat-XXXXXX")
+trap 'rm -f -- "$temporary"' EXIT
+trap 'exit 1' HUP INT TERM
+docker compose exec -T postgres pg_dump -U housechat -d housechat --format=custom > "$temporary"
+mv -- "$temporary" "$directory/housechat-$stamp.dump"
+find "$directory" -maxdepth 1 -type f -name 'housechat-*.dump' -mtime +14 -delete
+echo "Backup saved: $directory/housechat-$stamp.dump"

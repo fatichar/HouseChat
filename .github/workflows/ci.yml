@@ -1,13 +1,27 @@
-name: CI
+name: CI and VPS Deployment
 
 on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      build_only:
+        description: Build and smoke-test without deploying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/master' && !inputs.build_only && 'housechat-production' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -25,7 +39,102 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     needs: build-test
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      web-image: ${{ steps.publish.outputs.web-image }}
+      ingest-image: ${{ steps.publish.outputs.ingest-image }}
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --target web -t housechat-web .
-      - run: docker build --target ingest -t housechat-ingest .
+        with:
+          persist-credentials: false
+      - name: Build Linux images
+        env:
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for target in web ingest; do
+            image="ghcr.io/${REPOSITORY_OWNER,,}/housechat-$target:sha-$GITHUB_SHA"
+            docker build --platform linux/amd64 --target "$target" \
+              --label "org.opencontainers.image.source=https://github.com/$REPOSITORY" -t "$image" .
+            echo "${target^^}_IMAGE=$image" >> "$GITHUB_ENV"
+          done
+      - name: Smoke-test production Compose and migrations
+        env:
+          POSTGRES_PASSWORD: ci-only-housechat-password
+        run: |
+          set -euo pipefail
+          export COMPOSE_FILE=deploy/compose.yaml
+          trap 'docker compose logs --tail 50; docker compose down --volumes' EXIT
+          docker compose up -d --wait --wait-timeout 120 postgres
+          status=0
+          docker compose run -T --rm --no-deps web --check-migrations || status=$?
+          [[ "$status" == 10 ]]
+          docker compose run -T --rm --no-deps web --migrate
+          docker compose run -T --rm --no-deps web --check-migrations
+          docker compose up -d --no-deps web ingest
+          binding=$(docker compose port web 8080)
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 2 --max-time 5 "http://$binding/healthz"
+          curl -fsS --max-time 10 "http://$binding/" > /dev/null
+          [[ -n "$(docker compose ps --status running -q ingest)" ]]
+      - name: Publish verified images
+        id: publish
+        if: github.ref == 'refs/heads/master' && !inputs.build_only
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          for target in web ingest; do
+            variable="${target^^}_IMAGE"
+            docker push "${!variable}"
+            image=$(docker image inspect --format '{{index .RepoDigests 0}}' "${!variable}")
+            [[ "$image" =~ ^ghcr\.io/[a-z0-9._-]+/housechat-$target@sha256:[a-f0-9]{64}$ ]]
+            echo "$target-image=$image" >> "$GITHUB_OUTPUT"
+          done
+
+  deploy:
+    needs: docker
+    if: github.ref == 'refs/heads/master' && !inputs.build_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Prod
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VPS_HOST: ${{ vars.VPS_HOST || '51.79.223.152' }}
+      VPS_PORT: ${{ vars.VPS_PORT || '22222' }}
+      VPS_USER: ${{ vars.VPS_USER || 'ubuntu' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare verified SSH connection
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$VPS_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && (( VPS_PORT < 65536 ))
+          [[ -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$RUNNER_TEMP/housechat-key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$RUNNER_TEMP/housechat-known-hosts"
+          ssh-keygen -y -f "$RUNNER_TEMP/housechat-key" > /dev/null
+      - name: Deploy immutable images
+        env:
+          WEB_IMAGE: ${{ needs.docker.outputs.web-image }}
+          INGEST_IMAGE: ${{ needs.docker.outputs.ingest-image }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash deploy/ci-deploy.sh
+      - name: Remove temporary SSH credentials
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/housechat-key" "$RUNNER_TEMP/housechat-known-hosts"

@@ -1,3 +1,4 @@
+using System.Net;
 using HouseChat.Data;
 using HouseChat.Data.Seeding;
 using HouseChat.Ui.Services;
@@ -6,7 +7,9 @@ using HouseChat.Web.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var checkMigrations = args is ["--check-migrations"];
+var migrate = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(checkMigrations || migrate ? [] : args);
 
 var cs = builder.Configuration.GetConnectionString("HouseChat")
          ?? throw new InvalidOperationException("Connection string 'HouseChat' is missing.");
@@ -20,17 +23,25 @@ builder.Services.AddSingleton(new SiteInfo { SampleData = builder.Configuration.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Behind Caddy on the VPS: trust its X-Forwarded-* headers.
+// On the VPS, Docker presents host Nginx as the application network's gateway.
+var trustedProxy = builder.Configuration["Hosting:TrustedProxy"];
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownIPNetworks.Clear();
-    o.KnownProxies.Clear();
+    if (trustedProxy is not null)
+        o.KnownProxies.Add(IPAddress.Parse(trustedProxy));
 });
 
 var app = builder.Build();
 
-if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+if (checkMigrations)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<HouseChatDb>();
+    return (await db.Database.GetPendingMigrationsAsync()).Any() ? 10 : 0;
+}
+
+if (migrate || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<HouseChatDb>();
@@ -40,6 +51,9 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     if (repair.Clashes.Count > 0 && app.Logger.IsEnabled(LogLevel.Warning))
         app.Logger.LogWarning("Builders that look like duplicates, for a moderator to merge: {Names}", string.Join(", ", repair.Clashes));
 }
+
+if (migrate)
+    return 0;
 
 // Seed files are idempotent: rows that already exist are left alone.
 foreach (var file in seedFiles)
@@ -72,3 +86,4 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(HouseChat.Ui.Pages.Feed).Assembly);
 
 await app.RunAsync();
+return 0;

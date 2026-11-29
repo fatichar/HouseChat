@@ -1,4 +1,4 @@
-# Production-shaped stack for the VPS. For local development run only Postgres:
+# Local development. Run only PostgreSQL with:
 #   docker compose up -d postgres
 # then `dotnet run --project src/HouseChat.Web`.
 name: housechat
@@ -25,6 +25,8 @@ services:
     build: { context: ., target: web }
     image: housechat-web
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5224:8080"
     depends_on:
       postgres: { condition: service_healthy }
     environment:
@@ -43,22 +45,5 @@ services:
       Ingest__Enabled: ${INGEST_ENABLED:-false}
     profiles: [app]
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on: [web]
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      HOUSECHAT_DOMAIN: ${HOUSECHAT_DOMAIN:-localhost}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    profiles: [app]
-
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:
