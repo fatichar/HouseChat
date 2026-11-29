@@ -168,12 +168,12 @@ Every create goes through `CanonicalKey(input)`, and `places.canonical_key` is u
 4. Add the old slug to `place_aliases`, so links already shared on WhatsApp redirect with a 301.
 5. Write a `merges` row so the merge can be audited and undone by hand.
 
-## 6. Architecture (.NET 10 LTS)
+## 6. Architecture (.NET 11)
 
 ```
 HouseChat.sln
 ├─ src/HouseChat.Domain      entities, canonical-key rules, policies (no dependencies)
-├─ src/HouseChat.Data        EF Core 10 + Npgsql, migrations, pg_trgm queries
+├─ src/HouseChat.Data        EF Core 11 + Npgsql, migrations, pg_trgm queries
 ├─ src/HouseChat.Ui          Razor Class Library: all pages/components, shared web+MAUI
 ├─ src/HouseChat.Web         ASP.NET Core host: Blazor Web App, minimal API, SignalR hub, auth
 ├─ src/HouseChat.Ingest      worker: MahaRERA import / refresh (scheduled)
@@ -303,7 +303,7 @@ docker compose:
 | Moderation weighting / takedown flow | Not at day one |
 | Monetisation | After traction |
 | Flat numbers | Never public |
-| Stack | .NET 10: Blazor Web App now, MAUI Blazor Hybrid later, Postgres |
+| Stack | .NET 11 (moved up from .NET 10 on 2026-11-29): Blazor Web App now, MAUI Blazor Hybrid later, Postgres |
 | Hosting | Your own VPS with Docker Compose |
 | Sign-in | Firebase Auth: Google now, phone OTP later (no DLT; $0.07/SMS) |
 | RERA data | Reuse allowed with prominent attribution; polite, district-scoped ingest |

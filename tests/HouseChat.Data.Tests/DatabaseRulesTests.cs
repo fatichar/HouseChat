@@ -110,7 +110,7 @@ public class DatabaseRulesTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         await using var db = fx.NewDb();
         var (_, project, _) = await SeedAsync(db);
         var hits = await db.Places
-            .FromSqlInterpolated($"SELECT * FROM places WHERE similarity(name, {"river stone hights"}) > 0.3")
+            .FromSql($"SELECT * FROM places WHERE similarity(name, {"river stone hights"}) > 0.3")
             .Select(p => p.Id)
             .ToListAsync();
         Assert.Contains(project.Id, hits);

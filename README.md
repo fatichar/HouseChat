@@ -8,7 +8,7 @@ See [docs/design.md](docs/design.md) for the product and technical design.
 | Project | What it is |
 |---|---|
 | `src/HouseChat.Domain` | Entities, canonical-key rules (one place = one post), thread catalog |
-| `src/HouseChat.Data` | EF Core 10 + Npgsql, migrations |
+| `src/HouseChat.Data` | EF Core 11 + Npgsql, migrations |
 | `src/HouseChat.Ui` | Razor Class Library: all pages and components, shared by web and (later) MAUI |
 | `src/HouseChat.Web` | ASP.NET Core host: Blazor Web App, `/healthz`, EF implementations of the UI service interfaces, seed files |
 | `src/HouseChat.Ingest` | Worker for the MahaRERA import (stub until M5) |
@@ -16,7 +16,7 @@ See [docs/design.md](docs/design.md) for the product and technical design.
 
 ## Run locally
 
-Requires the .NET 10 SDK and Docker.
+Requires the .NET 11 SDK and Docker.
 
 ```powershell
 docker compose up -d postgres
