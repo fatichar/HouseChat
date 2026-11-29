@@ -1,7 +1,14 @@
 <article class="hc-card">
     <a class="hc-card-link" href="@Fmt.PlaceUrl(Card.Slug)">
         <div class="hc-card-head hc-band hc-hue-@Fmt.Hue(Card.Slug)">
-            <Avatar Name="@Card.Title" Key="@Card.Slug" />
+            @if (Card.PhotoUrl is not null)
+            {
+                <img class="hc-card-thumb" src="@Card.PhotoUrl" alt="" loading="lazy" decoding="async" />
+            }
+            else
+            {
+                <Avatar Name="@Card.Title" Key="@Card.Slug" />
+            }
             <div>
                 <h2 class="hc-card-title">@Card.Title</h2>
                 <div class="hc-sub">

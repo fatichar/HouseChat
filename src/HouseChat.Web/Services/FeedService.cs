@@ -62,6 +62,9 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
             p.PossessionDate,
             p.Verified,
             p.CreatedAt,
+            // A home without photos borrows its project's first photo, as in the featured carousel.
+            Photo = p.Photos.OrderBy(x => x.Sort).Select(x => x.Url).FirstOrDefault()
+                    ?? (p.Parent != null ? p.Parent.Photos.OrderBy(x => x.Sort).Select(x => x.Url).FirstOrDefault() : null),
             Match = searching ? HouseChatDb.Similarity(p.Name, search!) : 0,
             PostCount = db.Posts.Count(x => x.PlaceId == p.Id && x.DeletedAt == null),
             MemberCount = db.Memberships.Count(m => m.PlaceId == p.Id),
@@ -106,7 +109,8 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
             r.MemberCount,
             r.Rating,
             r.ReviewCount,
-            latestByPlace.GetValueOrDefault(r.Id))).ToList();
+            latestByPlace.GetValueOrDefault(r.Id),
+            r.Photo)).ToList();
 
         var localities = await db.Localities.AsNoTracking()
             .Where(l => string.IsNullOrWhiteSpace(query.City) || l.City == query.City)
