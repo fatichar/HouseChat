@@ -105,6 +105,23 @@ public class DatabaseRulesTests(PostgresFixture fx) : IClassFixture<PostgresFixt
     }
 
     [Fact]
+    public async Task Builder_key_repair_aligns_migrated_keys_and_reports_duplicates()
+    {
+        await using var db = fx.NewDb();
+        var tag = Unique("Zed");
+        // As the Builders migration's SQL would write them: lowercase alphanumerics, no filler stripping.
+        db.Builders.Add(new Builder { Name = $"{tag} Developers", Slug = Unique("zd"), CanonicalKey = $"builder:{tag.ToLowerInvariant()}developers" });
+        db.Builders.Add(new Builder { Name = $"{tag} Realty Pvt Ltd", Slug = Unique("zr"), CanonicalKey = $"builder:{tag.ToLowerInvariant()}realtypvtltd" });
+        await db.SaveChangesAsync();
+
+        var result = await BuilderKeys.RepairAsync(db);
+
+        Assert.Contains($"{tag} Realty Pvt Ltd", result.Clashes); // same company as "Zed Developers": left for a moderator
+        var keys = await db.Builders.Where(b => b.Name.StartsWith(tag)).Select(b => b.CanonicalKey).ToListAsync();
+        Assert.Contains(Domain.Identity.CanonicalKeys.Builder($"{tag} Developers"), keys);
+    }
+
+    [Fact]
     public async Task Fuzzy_name_search_finds_misspellings()
     {
         await using var db = fx.NewDb();

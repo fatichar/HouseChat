@@ -5,7 +5,18 @@
         <dl>
             <div><dt>Project</dt><dd><a href="@Fmt.PlaceUrl(Place.Parent.Slug)">@Place.Parent.Title</a></dd></div>
             <div><dt>Locality</dt><dd>@Place.LocalityName, @Place.City</dd></div>
-            @if (Place.Builder is not null) { <div><dt>Builder</dt><dd>@Place.Builder</dd></div> }
+            @if (Place.Builders is { Count: > 0 } builders)
+            {
+                <div>
+                    <dt>@(builders.Count == 1 ? "Builder" : "Builders")</dt>
+                    <dd>
+                        @for (var i = 0; i < builders.Count; i++)
+                        {
+                            @(i > 0 ? ", " : "")<a href="@Fmt.BuilderUrl(builders[i].Slug)">@builders[i].Name</a>
+                        }
+                    </dd>
+                </div>
+            }
             @if (Place.ReraId is not null) { <div><dt>RERA number</dt><dd>@Place.ReraId</dd></div> }
             @if (Place.Possession is { } pd) { <div><dt>Possession</dt><dd>@Fmt.Month(pd)</dd></div> }
         </dl>

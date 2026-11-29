@@ -14,6 +14,8 @@ public static class Fmt
 
     public static string PlaceUrl(string slug) => $"/p/{Uri.EscapeDataString(slug)}";
 
+    public static string BuilderUrl(string slug) => $"/b/{Uri.EscapeDataString(slug)}";
+
     public static string TopicUrl(string slug, string topic) => $"{PlaceUrl(slug)}/t/{Uri.EscapeDataString(topic)}";
 
     public static string SectionUrl(string slug, string section) => $"{PlaceUrl(slug)}/{section}";

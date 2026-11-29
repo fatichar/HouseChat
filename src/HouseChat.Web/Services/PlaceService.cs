@@ -18,6 +18,8 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             .Include(p => p.Facts)
             .Include(p => p.Threads)
             .Include(p => p.Photos)
+            .Include(p => p.Builders).ThenInclude(b => b.Builder)
+            .Include(p => p.Parent).ThenInclude(p => p!.Builders).ThenInclude(b => b.Builder)
             .AsSplitQuery()
             .SingleOrDefaultAsync(p => p.PublicSlug == slug, ct);
 
@@ -63,6 +65,12 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             .Select(t => new ThreadSummary(t.Key, t.Title, t.Blurb, perThread.GetValueOrDefault(t.Id), latestByThread.GetValueOrDefault(t.Id)))
             .ToList();
 
+        // A flat's builders are its project's.
+        var builders = (place.Parent?.Builders ?? place.Builders)
+            .OrderBy(b => b.Sort)
+            .Select(b => new BuilderRef(b.Builder!.Slug, b.Builder.Name, b.Role))
+            .ToList();
+
         var detail = new PlaceDetail(
             place.Id,
             place.PublicSlug,
@@ -72,7 +80,7 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             place.Locality!.Name,
             place.Locality.Slug,
             place.Locality.City,
-            place.Builder,
+            builders.Count == 0 ? null : string.Join(", ", builders.Select(b => b.Name)),
             place.Status,
             place.PossessionDate ?? place.Parent?.PossessionDate,
             place.ReraId ?? place.Parent?.ReraId,
@@ -88,7 +96,8 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             facts,
             threads,
             officials,
-            place.Photos.OrderBy(x => x.Sort).ThenBy(x => x.Id).Select(x => new PhotoView(x.Url, x.Caption, x.Source)).ToList());
+            place.Photos.OrderBy(x => x.Sort).ThenBy(x => x.Id).Select(x => new PhotoView(x.Url, x.Caption, x.Source)).ToList(),
+            builders);
         return new PlaceLookup(detail, null);
     }
 

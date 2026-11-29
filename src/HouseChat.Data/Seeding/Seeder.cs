@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HouseChat.Domain;
+using HouseChat.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseChat.Data.Seeding;
@@ -30,7 +31,9 @@ public sealed class SeedProject
     public required string Name { get; init; }
     public required string Locality { get; init; }
     public string? Rera { get; init; }
+    /// <summary>Shorthand for a single builder; use Builders for joint ventures.</summary>
     public string? Builder { get; init; }
+    public List<SeedBuilderLink> Builders { get; init; } = [];
     public PlaceStatus? Status { get; init; }
     public DateOnly? Possession { get; init; }
     public string? Config { get; init; }
@@ -40,10 +43,15 @@ public sealed class SeedProject
     /// <summary>group → (label → value), in display order.</summary>
     public Dictionary<string, Dictionary<string, string>> Facts { get; init; } = [];
     public List<SeedPhoto> Photos { get; init; } = [];
+    /// <summary>Position in the home page's featured carousel, if featured.</summary>
+    public int? Featured { get; init; }
     public List<SeedUnit> Units { get; init; } = [];
 }
 
 public sealed record SeedPhoto(string Url, string Caption = "");
+
+/// <summary>A builder on a project. Role is optional ("JV partner"); the first listed is the lead.</summary>
+public sealed record SeedBuilderLink(string Name, string? Role = null);
 
 public sealed class SeedUnit
 {
@@ -54,6 +62,7 @@ public sealed class SeedUnit
     public string? Config { get; init; }
     public Dictionary<string, Dictionary<string, string>> Facts { get; init; } = [];
     public List<SeedPhoto> Photos { get; init; } = [];
+    public int? Featured { get; init; }
 }
 
 public sealed record SeedMember(string User, string Place, MembershipRole Role);
@@ -129,7 +138,7 @@ public static class Seeder
                 throw new InvalidDataException($"Project '{p.Key}' names unknown locality '{p.Locality}'.");
             var asOf = p.AsOf is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : now;
 
-            var candidate = Place.NewProject(p.Name, locality, p.Rera, p.Builder, p.Status, p.Possession, p.Config, p.Source);
+            var candidate = Place.NewProject(p.Name, locality, p.Rera, p.Status, p.Possession, p.Config, p.Source);
             var project = await db.Places.Include(x => x.Facts).Include(x => x.Photos).SingleOrDefaultAsync(x => x.CanonicalKey == candidate.CanonicalKey, ct);
             if (project is null)
             {
@@ -138,6 +147,8 @@ public static class Seeder
             }
             newFacts += AddFacts(project, p.Facts, p.Source, p.SourceUrl, asOf);
             newPhotos += AddPhotos(project, p.Photos, p.Source);
+            project.FeaturedRank ??= p.Featured;
+            await LinkBuildersAsync(db, project, p, ct);
             await db.SaveChangesAsync(ct);
             places[p.Key] = project;
 
@@ -153,6 +164,7 @@ public static class Seeder
                 }
                 newFacts += AddFacts(unit, u.Facts, p.Source, p.SourceUrl, asOf);
                 newPhotos += AddPhotos(unit, u.Photos, p.Source);
+                unit.FeaturedRank ??= u.Featured;
                 places[$"{p.Key}/{u.Key}"] = unit;
             }
             await db.SaveChangesAsync(ct);
@@ -257,6 +269,32 @@ public static class Seeder
             foreach (var h in sp.Joined) db.Reactions.Add(new Reaction { PostId = post.Id, UserId = UserFor(h).Id, Type = ReactionType.Join });
         }
     }
+
+    /// <summary>
+    /// Finds or creates each builder by canonical key (or exact name) and links it to the project in order.
+    /// Links that already exist are kept as they are; missing ones are added.
+    /// </summary>
+    private static async Task LinkBuildersAsync(HouseChatDb db, Place project, SeedProject p, CancellationToken ct)
+    {
+        var links = p.Builders.Count > 0 ? p.Builders : p.Builder is { Length: > 0 } single ? [new SeedBuilderLink(single)] : [];
+        if (links.Count == 0) return;
+        var linked = project.Id == 0
+            ? []
+            : (await db.ProjectBuilders.Where(x => x.PlaceId == project.Id).Select(x => x.BuilderId).ToListAsync(ct)).ToHashSet();
+
+        for (var i = 0; i < links.Count; i++)
+        {
+            var key = CanonicalKeys.Builder(links[i].Name);
+            var name = links[i].Name.Trim();
+            var builder = db.Builders.Local.FirstOrDefault(x => x.CanonicalKey == key)
+                          ?? await db.Builders.FirstOrDefaultAsync(x => x.CanonicalKey == key || EF.Functions.ILike(x.Name, EscapeLike(name), "\\"), ct);
+            if (builder is null) db.Builders.Add(builder = Builder.New(name));
+            if (builder.Id != 0 && linked.Contains(builder.Id)) continue;
+            project.Builders.Add(new ProjectBuilder { Builder = builder, Sort = i, Role = links[i].Role });
+        }
+    }
+
+    private static string EscapeLike(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private static Post WithPhotos(this Post post, List<SeedPhoto> photos)
     {

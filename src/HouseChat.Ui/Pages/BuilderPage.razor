@@ -1,0 +1,113 @@
+@page "/b/{Slug}"
+@inject IBuilderService Builders
+@inject NavigationManager Nav
+
+@*
+  A builder's page: who they are on HouseChat and how their projects are doing.
+  No discussion here yet (decided 2026-11-30): talk about a builder happens on its projects.
+*@
+
+@if (_builder is { } b)
+{
+    <PageTitle>@b.Name · builder · HouseChat</PageTitle>
+
+    <header class="hc-bar">
+        <div class="hc-wrap hc-wrap-wide hc-bar-in">
+            <a href="/" class="hc-brand">HouseChat</a>
+            <span class="hc-bar-note">Read-only preview</span>
+        </div>
+    </header>
+
+    <main class="hc-wrap hc-main">
+        <section class="hc-builder">
+            <div class="hc-summary-band hc-band hc-hue-@Fmt.Hue(b.Slug)">
+                <a class="hc-icon-btn" href="/" data-back aria-label="Back">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </a>
+                <Avatar Name="@b.Name" Key="@b.Slug" />
+                <div>
+                    <h1 class="hc-summary-title">@b.Name</h1>
+                    <p class="hc-sub">Builder · @Plural(b.Projects.Count, "project") on HouseChat</p>
+                </div>
+            </div>
+            <div class="hc-summary-body">
+                <div class="hc-tiles">
+                    <div>
+                        <strong>@(b.Rating is { } r ? $"{Fmt.Rating(r)}★" : "—")</strong>
+                        <span>@(b.RatedProjects == 0 ? "No reviews yet" : $"avg of {Plural(b.RatedProjects, "project")}")</span>
+                    </div>
+                    <div>
+                        <strong>@b.Delayed of @b.Projects.Count</strong>
+                        <span>delayed (RERA)</span>
+                    </div>
+                    <div><strong>@Fmt.Count(b.PostCount)</strong><span>@(b.PostCount == 1 ? "post" : "posts")</span></div>
+                </div>
+                <p class="hc-muted hc-small">Ratings and posts come from each project's page. Delays: the project's RERA page shows a revised completion date.</p>
+            </div>
+
+            <h2 class="hc-h2 hc-pad-x">Projects</h2>
+            <ul class="hc-bprojects">
+                @foreach (var p in b.Projects)
+                {
+                    <li>
+                        <a href="@Fmt.PlaceUrl(p.Slug)">
+                            @if (p.PhotoUrl is not null)
+                            {
+                                <img src="@p.PhotoUrl" alt="" loading="lazy" decoding="async" />
+                            }
+                            else
+                            {
+                                <Avatar Name="@p.Title" Key="@p.Slug" />
+                            }
+                            <span class="hc-bproject-main">
+                                <strong>@p.Title</strong>
+                                <span class="hc-sub">@p.LocalityName, @p.City@(p.Lead ? "" : $" · {p.Role ?? "Partner"}")</span>
+                                <span class="hc-bproject-meta">
+                                    @if (p.RevisedCompletion is not null)
+                                    {
+                                        <span class="hc-tag hc-tag-late">Delayed · @(p.Possession is { } d ? $"{Fmt.Month(d)} → " : "")@p.RevisedCompletion</span>
+                                    }
+                                    else if (p.Status == PlaceStatus.UnderConstruction)
+                                    {
+                                        <span class="hc-tag hc-tag-status">On schedule@(p.Possession is { } d2 ? $" · {Fmt.Month(d2)}" : "")</span>
+                                    }
+                                    else if (p.Status is not null)
+                                    {
+                                        <span class="hc-tag hc-tag-ready">@Fmt.Status(p.Status)</span>
+                                    }
+                                    @if (p.Rating is { } pr) { <span>★ @Fmt.Rating(pr)</span> }
+                                    <span>@Plural(p.PostCount, "post")</span>
+                                </span>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    </main>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private BuilderDetail? _builder;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _builder = null;
+        var lookup = await Builders.FindAsync(Slug);
+        if (lookup.RedirectToSlug is { } moved)
+        {
+            Nav.NavigateTo(Fmt.BuilderUrl(moved), replace: true);
+            return;
+        }
+        if (lookup.Builder is null)
+        {
+            Nav.NotFound();
+            return;
+        }
+        _builder = lookup.Builder;
+    }
+
+    private static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+}

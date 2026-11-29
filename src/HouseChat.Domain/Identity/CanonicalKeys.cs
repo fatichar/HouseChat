@@ -17,6 +17,14 @@ public static class CanonicalKeys
         return $"proj:{Normalize.Name(city)}:{localitySlug}:{n}";
     }
 
+    /// <summary>A builder (developer / promoter), so the same company never gets two pages.</summary>
+    public static string Builder(string name)
+    {
+        var n = Normalize.BuilderName(name);
+        if (n.Length == 0) throw new ArgumentException("Builder name has no identifying characters.", nameof(name));
+        return $"builder:{n}";
+    }
+
     /// <summary>A flat inside a project: project + tower + flat number.</summary>
     public static string Unit(long projectId, string? tower, string unitNo)
     {

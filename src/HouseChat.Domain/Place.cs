@@ -28,7 +28,6 @@ public class Place
     public string? UnitNoPrivate { get; set; }
 
     public string? Address { get; set; }
-    public string? Builder { get; set; }
     public string? Config { get; set; }
     public PlaceStatus? Status { get; set; }
     public DateOnly? PossessionDate { get; set; }
@@ -36,18 +35,25 @@ public class Place
     public bool Verified { get; set; }
     public long? CreatedById { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>
+    /// Position in the home page's featured carousel (1 = first); null = not featured. Set by moderators.
+    /// Editorial only: if featuring is ever sold, paid slots must be labelled as such.
+    /// </summary>
+    public int? FeaturedRank { get; set; }
     /// <summary>Set when a moderator merged this place into another.</summary>
     public long? MergedIntoId { get; set; }
 
     public List<DiscussionThread> Threads { get; } = [];
     public List<PlaceFact> Facts { get; } = [];
     public List<PlacePhoto> Photos { get; } = [];
+    /// <summary>Projects only: who builds it, lead first. A flat's builders are its project's.</summary>
+    public List<ProjectBuilder> Builders { get; } = [];
 
     /// <summary>What the page header shows. For flats: "Tower C · floor 12 · 3 BHK".</summary>
     public string DisplayName => Kind == PlaceKind.Property && ParentId is not null ? UnitLabel(Tower, Floor, Config) : Name;
 
     public static Place NewProject(
-        string name, Locality locality, string? reraId = null, string? builder = null,
+        string name, Locality locality, string? reraId = null,
         PlaceStatus? status = null, DateOnly? possession = null, string? config = null,
         PlaceSource source = PlaceSource.User, long? createdById = null)
     {
@@ -61,7 +67,6 @@ public class Place
             LocalityId = locality.Id,
             Locality = locality,
             ReraId = string.IsNullOrWhiteSpace(reraId) ? null : Normalize.Rera(reraId),
-            Builder = builder,
             Status = status,
             PossessionDate = possession,
             Config = config,
@@ -91,7 +96,6 @@ public class Place
             Tower = string.IsNullOrWhiteSpace(tower) ? null : tower.Trim(),
             Floor = floor,
             UnitNoPrivate = unitNo.Trim(),
-            Builder = project.Builder,
             Status = project.Status,
             Config = config,
             CreatedById = createdById,

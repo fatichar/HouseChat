@@ -36,7 +36,6 @@
                 @if (Place.Kind == PlaceKind.Project)
                 {
                     @($"{Place.LocalityName}, {Place.City}")
-                    @if (Place.Builder is not null) { <span> · @Place.Builder</span> }
                 }
                 else
                 {
@@ -46,6 +45,10 @@
         </div>
     </div>
     <div class="hc-summary-body">
+        @if (Place.Kind == PlaceKind.Project)
+        {
+            <BuilderChips Builders="Place.Builders" />
+        }
         <div class="hc-tags">
             @if (Place.Parent is not null)
             {

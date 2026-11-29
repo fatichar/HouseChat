@@ -12,6 +12,39 @@ public class User
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>
+/// A developer or promoter. Projects link to one or more builders (joint ventures), in order: the first is the lead.
+/// Builder officials (verified representatives) and a builder discussion come later.
+/// </summary>
+public class Builder
+{
+    public long Id { get; set; }
+    public required string Name { get; set; }
+    public required string Slug { get; set; }
+    /// <summary>Normalised name (CanonicalKeys.Builder), held UNIQUE so the same company has one page.</summary>
+    public required string CanonicalKey { get; set; }
+    /// <summary>Set when a moderator merged this builder into another.</summary>
+    public long? MergedIntoId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public static Builder New(string name) => new()
+    {
+        Name = name.Trim(),
+        Slug = Identity.Slugs.From(name),
+        CanonicalKey = Identity.CanonicalKeys.Builder(name),
+    };
+}
+
+/// <summary>A builder's part in a project. Sort 0 is the lead developer; Role labels the rest ("JV partner", "Land owner").</summary>
+public class ProjectBuilder
+{
+    public long PlaceId { get; set; }
+    public long BuilderId { get; set; }
+    public Builder? Builder { get; set; }
+    public int Sort { get; set; }
+    public string? Role { get; set; }
+}
+
 public class Locality
 {
     public long Id { get; set; }

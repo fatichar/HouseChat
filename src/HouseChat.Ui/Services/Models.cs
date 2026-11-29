@@ -15,9 +15,65 @@ public sealed record FeedQuery(
     FeedKind Kind = FeedKind.Projects,
     StatusFilter Status = StatusFilter.Any,
     string? Locality = null,
-    int Page = 1);
+    int Page = 1,
+    string? City = null);
 
-public sealed record FeedPage(IReadOnlyList<PlaceCard> Items, bool HasMore, IReadOnlyList<LocalityLink> Localities);
+public sealed record FeedPage(
+    IReadOnlyList<PlaceCard> Items,
+    bool HasMore,
+    IReadOnlyList<LocalityLink> Localities,
+    IReadOnlyList<BuilderMatch>? Builders = null);
+
+/// <summary>A builder whose name matches the search; shown above the matching projects.</summary>
+public sealed record BuilderMatch(string Slug, string Name, int Projects);
+
+/// <summary>A builder on a project page: lead first, with the role for partners ("JV partner").</summary>
+public sealed record BuilderRef(string Slug, string Name, string? Role);
+
+/// <summary>A builder's page: its projects on HouseChat and a summary of their record.</summary>
+public sealed record BuilderDetail(
+    string Slug,
+    string Name,
+    double? Rating,
+    int ReviewCount,
+    int RatedProjects,
+    int PostCount,
+    int Delayed,
+    int UnderConstruction,
+    IReadOnlyList<BuilderProject> Projects);
+
+public sealed record BuilderProject(
+    string Slug,
+    string Title,
+    string LocalityName,
+    string City,
+    PlaceStatus? Status,
+    DateOnly? Possession,
+    string? RevisedCompletion,
+    string? Role,
+    bool Lead,
+    double? Rating,
+    int PostCount,
+    string? PhotoUrl);
+
+public sealed record BuilderLookup(BuilderDetail? Builder, string? RedirectToSlug)
+{
+    public static readonly BuilderLookup Missing = new(null, null);
+}
+
+/// <summary>A slide in the home page's featured carousel: a project or a home, with its first photo.</summary>
+public sealed record FeaturedItem(
+    string Slug,
+    PlaceKind Kind,
+    string Title,
+    string? ParentTitle,
+    string LocalityName,
+    string? Builder,
+    PlaceStatus? Status,
+    DateOnly? Possession,
+    string? PhotoUrl,
+    int PostCount,
+    double? Rating);
 
 public sealed record LocalityLink(string Slug, string Name, int Places);
 
@@ -67,7 +123,8 @@ public sealed record PlaceDetail(
     IReadOnlyList<FactGroup> Facts,
     IReadOnlyList<ThreadSummary> Threads,
     IReadOnlyList<OfficialKind> Officials,
-    IReadOnlyList<PhotoView>? Photos = null);
+    IReadOnlyList<PhotoView>? Photos = null,
+    IReadOnlyList<BuilderRef>? Builders = null);
 
 public sealed record PhotoView(string Url, string Caption, PlaceSource Source);
 

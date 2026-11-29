@@ -78,6 +78,82 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
     }
 
     [Fact]
+    public async Task Featured_mixes_projects_and_homes_in_rank_order_with_photos()
+    {
+        await using var db = fx.Pg.NewDb();
+        var featured = await new FeedService(db).GetFeaturedAsync("Pune");
+        Assert.Equal(
+            ["Riverstone Heights", "Tower C · floor 12 · 3 BHK", "Monsoon Courtyard", "Tower A · floor 7 · 2 BHK", "Copperleaf Towers", "Banyan Square"],
+            featured.Select(f => f.Title));
+        Assert.Contains(featured, f => f.Kind == PlaceKind.Property);
+        Assert.All(featured, f => Assert.NotNull(f.PhotoUrl));
+        Assert.Empty(await new FeedService(db).GetFeaturedAsync("Mumbai"));
+    }
+
+    [Fact]
+    public async Task Builder_spellings_in_seed_data_become_one_builder()
+    {
+        await using var db = fx.Pg.NewDb();
+        Assert.Equal(["Demo Buildcon", "Example Realty", "Placeholder Infra", "Sample Developers"],
+            await db.Builders.OrderBy(b => b.Name).Select(b => b.Name).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Joint_venture_lists_lead_first_and_flats_show_their_projects_builders()
+    {
+        var copperleaf = await WithPlacesAsync(s => OpenAsync(s, "copperleaf-towers-hinjewadi"));
+        Assert.Equal([("Sample Developers", null), ("Example Realty", "JV partner")], copperleaf.Builders!.Select(b => (b.Name, b.Role)));
+        Assert.Equal("Sample Developers, Example Realty", copperleaf.Builder);
+
+        var flat = await WithPlacesAsync(async s =>
+        {
+            var units = await s.GetUnitsAsync((await OpenAsync(s, "riverstone-heights-kharadi")).Id);
+            return await OpenAsync(s, units[0].Slug);
+        });
+        Assert.Equal(["Sample Developers"], flat.Builders!.Select(b => b.Name));
+    }
+
+    [Fact]
+    public async Task Builder_page_lists_projects_and_their_record()
+    {
+        await using var db = fx.Pg.NewDb();
+        var services = new BuilderService(db);
+        var sample = (await services.FindAsync("sample-developers")).Builder!;
+        Assert.Equal(["Riverstone Heights", "Copperleaf Towers"], sample.Projects.Select(p => p.Title));
+        Assert.All(sample.Projects, p => Assert.True(p.Lead));
+        Assert.Equal(1, sample.Delayed); // Riverstone has a revised completion date
+        Assert.Equal("Jun 2027", sample.Projects[0].RevisedCompletion);
+        Assert.Equal(1, sample.RatedProjects);
+
+        var example = (await services.FindAsync("example-realty")).Builder!;
+        var jv = example.Projects.Single(p => p.Title == "Copperleaf Towers");
+        Assert.False(jv.Lead);
+        Assert.Equal("JV partner", jv.Role);
+        Assert.Same(BuilderLookup.Missing, await services.FindAsync("no-such-builder"));
+    }
+
+    [Fact]
+    public async Task Search_offers_builders_above_projects()
+    {
+        var feed = await FeedAsync(new FeedQuery("example realty"));
+        Assert.Equal([("Example Realty", 3)], feed.Builders!.Select(b => (b.Name, b.Projects)));
+        Assert.Equal(["Copperleaf Towers", "Saffron Skyline", "Tamarind Grove"], feed.Items.Select(c => c.Title).Order());
+        Assert.Empty((await FeedAsync(new FeedQuery("tamarind"))).Builders!);
+    }
+
+    [Fact]
+    public async Task Cities_come_from_localities_and_filter_the_feed()
+    {
+        await using var db = fx.Pg.NewDb();
+        var feeds = new FeedService(db);
+        Assert.Equal(["Pune"], await feeds.GetCitiesAsync());
+        Assert.Equal(8, (await feeds.GetFeedAsync(new FeedQuery(City: "Pune"))).Items.Count);
+        var elsewhere = await feeds.GetFeedAsync(new FeedQuery(City: "Mumbai"));
+        Assert.Empty(elsewhere.Items);
+        Assert.Empty(elsewhere.Localities);
+    }
+
+    [Fact]
     public async Task Feed_filters_by_stage_and_locality()
     {
         var building = await FeedAsync(new FeedQuery(Status: StatusFilter.UnderConstruction));
@@ -95,7 +171,7 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
     }
 
     [Theory]
-    [InlineData("Example Realty", new[] { "Saffron Skyline", "Tamarind Grove" })]
+    [InlineData("Example Realty", new[] { "Copperleaf Towers", "Saffron Skyline", "Tamarind Grove" })] // Copperleaf: JV partner
     [InlineData("tamarnd grove", new[] { "Tamarind Grove" })]
     [InlineData("p0000000-0003", new[] { "Monsoon Courtyard" })]
     [InlineData("hinjewadi", new[] { "Copperleaf Towers" })]

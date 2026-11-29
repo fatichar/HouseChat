@@ -66,6 +66,25 @@ public class CanonicalKeyTests
         Assert.Throws<ArgumentException>(() => CanonicalKeys.Unit(1, "A", "Flat"));
     }
 
+    [Theory]
+    [InlineData("Kolte-Patil Developers Pvt. Ltd.", "Kolte Patil")]
+    [InlineData("Example Realty Pvt. Ltd.", "example realty")]
+    [InlineData("Godrej Properties Limited", "GODREJ")]
+    [InlineData("Shapoorji Pallonji & Co.", "Shapoorji Pallonji and Company")]
+    public void Builder_spellings_share_one_key(string a, string b) =>
+        Assert.Equal(CanonicalKeys.Builder(a), CanonicalKeys.Builder(b));
+
+    [Fact]
+    public void Different_builders_get_different_keys() =>
+        Assert.NotEqual(CanonicalKeys.Builder("Sample Developers"), CanonicalKeys.Builder("Example Realty"));
+
+    [Fact]
+    public void Builder_made_only_of_filler_words_keeps_its_name()
+    {
+        Assert.Equal("builder:realtygroup", CanonicalKeys.Builder("Realty Group"));
+        Assert.Throws<ArgumentException>(() => CanonicalKeys.Builder(" - "));
+    }
+
     [Fact]
     public void Project_factory_sets_key_slug_and_fixed_threads()
     {

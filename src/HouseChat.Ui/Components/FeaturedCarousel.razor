@@ -1,0 +1,51 @@
+@* The home page's featured places: projects and homes together, as large photo cards that swipe sideways.
+   One card (with the next peeking) on a phone, two or three across on wider screens. Arrows: housechat.js. *@
+@if (Items.Count > 0)
+{
+    <section class="hc-featured" aria-labelledby="featured-title">
+        <h2 id="featured-title" class="hc-featured-title">Featured</h2>
+        <div class="hc-carousel hc-carousel-cards" aria-roledescription="carousel">
+            <div class="hc-carousel-track" tabindex="0">
+                @for (var i = 0; i < Items.Count; i++)
+                {
+                    var f = Items[i];
+                    <a class="hc-fslide hc-hue-@Fmt.Hue(f.Slug)" href="@Fmt.PlaceUrl(f.Slug)" aria-roledescription="slide"
+                       aria-label="@($"{i + 1} of {Items.Count}: {f.Title}")">
+                        @if (f.PhotoUrl is not null)
+                        {
+                            <img src="@f.PhotoUrl" alt="" loading="@(i < 2 ? "eager" : "lazy")" decoding="async" />
+                        }
+                        else
+                        {
+                            <span class="hc-fslide-blank" aria-hidden="true">@Fmt.Initials(f.Title)</span>
+                        }
+                        <span class="hc-fslide-kind">@(f.Kind == PlaceKind.Project ? "Project" : "Home")</span>
+                        <span class="hc-fslide-text">
+                            <strong>@f.Title</strong>
+                            <span>
+                                @(f.ParentTitle is not null ? $"in {f.ParentTitle} · {f.LocalityName}" : f.Builder is not null ? $"{f.LocalityName} · {f.Builder}" : f.LocalityName)
+                            </span>
+                            <span class="hc-fslide-meta">
+                                @if (f.Status is not null)
+                                {
+                                    <span>@Fmt.Status(f.Status)@(f.Status == PlaceStatus.UnderConstruction && f.Possession is { } d ? $" · {Fmt.Month(d)}" : "")</span>
+                                }
+                                @if (f.Rating is { } r) { <span>★ @Fmt.Rating(r)</span> }
+                                <span>@f.PostCount @(f.PostCount == 1 ? "post" : "posts")</span>
+                            </span>
+                        </span>
+                    </a>
+                }
+            </div>
+            @if (Items.Count > 1)
+            {
+                <button type="button" class="hc-carousel-btn prev" data-carousel="-1" aria-label="Previous">‹</button>
+                <button type="button" class="hc-carousel-btn next" data-carousel="1" aria-label="Next">›</button>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FeaturedItem> Items { get; set; } = [];
+}

@@ -8,6 +8,8 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<User> Users => Set<User>();
     public DbSet<Locality> Localities => Set<Locality>();
     public DbSet<Place> Places => Set<Place>();
+    public DbSet<Builder> Builders => Set<Builder>();
+    public DbSet<ProjectBuilder> ProjectBuilders => Set<ProjectBuilder>();
     public DbSet<PlaceFact> PlaceFacts => Set<PlaceFact>();
     public DbSet<PlacePhoto> PlacePhotos => Set<PlacePhoto>();
     public DbSet<PlaceAlias> PlaceAliases => Set<PlaceAlias>();
@@ -70,6 +72,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasIndex(x => x.ReraId).IsUnique().HasFilter("rera_id IS NOT NULL");
             e.HasIndex(x => x.ParentId);
             e.HasIndex(x => x.LocalityId);
+            e.HasIndex(x => x.FeaturedRank).HasFilter("featured_rank IS NOT NULL");
             // Fuzzy "did you mean" while adding a place.
             e.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
 
@@ -79,7 +82,6 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.Property(x => x.ReraId).HasMaxLength(30);
             e.Property(x => x.Tower).HasMaxLength(30);
             e.Property(x => x.UnitNoPrivate).HasMaxLength(30);
-            e.Property(x => x.Builder).HasMaxLength(200);
             e.Property(x => x.Config).HasMaxLength(40);
             e.Ignore(x => x.DisplayName);
 
@@ -90,6 +92,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasMany(x => x.Threads).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Facts).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Photos).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Builders).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
 
             e.ToTable(t => t.HasCheckConstraint("ck_places_unit_has_parent",
                 "kind = 'Project' OR unit_no_private IS NULL OR parent_id IS NOT NULL"));
@@ -100,6 +103,28 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasIndex(x => new { x.PlaceId, x.Group, x.Key, x.Source }).IsUnique();
             e.Property(x => x.Group).HasMaxLength(40);
             e.Property(x => x.Key).HasMaxLength(80);
+        });
+
+        b.Entity<Builder>(e =>
+        {
+            // One company, one page: same rule as places.
+            e.HasIndex(x => x.CanonicalKey).IsUnique();
+            e.HasIndex(x => x.Slug).IsUnique();
+            // Builder search and the "did you mean" check when adding a project.
+            e.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Slug).HasMaxLength(120);
+            e.Property(x => x.CanonicalKey).HasMaxLength(200);
+            e.HasOne<Builder>().WithMany().HasForeignKey(x => x.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ProjectBuilder>(e =>
+        {
+            e.ToTable("project_builders");
+            e.HasKey(x => new { x.PlaceId, x.BuilderId });
+            e.HasIndex(x => x.BuilderId);
+            e.Property(x => x.Role).HasMaxLength(40);
+            e.HasOne(x => x.Builder).WithMany().HasForeignKey(x => x.BuilderId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<PlacePhoto>(e =>

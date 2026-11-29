@@ -5,13 +5,24 @@
 
 <header class="hc-bar">
     <div class="hc-wrap hc-wrap-wide hc-bar-in">
-        <a href="/" class="hc-brand">HouseChat</a>
+        <span class="hc-bar-left">
+            <a href="/" class="hc-brand">HouseChat</a>
+            @if (_cities.Count > 0)
+            {
+                <CityPicker Cities="_cities" Current="@_city" Href="CityUrl" />
+            }
+        </span>
         <span class="hc-bar-note">Read-only preview</span>
     </div>
 </header>
 
 <main class="hc-wrap hc-wrap-wide hc-main">
 <h1 class="hc-sr">HouseChat feed</h1>
+
+@if (_featured.Count > 0)
+{
+    <FeaturedCarousel Items="_featured" />
+}
 
 <nav class="hc-seg" aria-label="Show">
     <a class="@(_kind == FeedKind.Projects ? "on" : null)" href="@Url(kind: FeedKind.Projects, status: StatusFilter.Any, l: "")" aria-current="@(_kind == FeedKind.Projects ? "page" : null)">Projects</a>
@@ -23,6 +34,7 @@
     @if (_kind == FeedKind.Homes) { <input type="hidden" name="k" value="homes" /> }
     @if (_status != StatusFilter.Any) { <input type="hidden" name="s" value="@StatusKey(_status)" /> }
     @if (!string.IsNullOrEmpty(L)) { <input type="hidden" name="l" value="@L" /> }
+    @if (!string.IsNullOrEmpty(City)) { <input type="hidden" name="city" value="@City" /> }
     <button type="submit">Search</button>
 </form>
 
@@ -36,7 +48,7 @@
 @if (_page is not null && _page.Localities.Count > 1)
 {
     <nav class="hc-chips hc-chips-quiet" aria-label="Locality">
-        <a class="hc-chip @(string.IsNullOrEmpty(L) ? "on" : "")" href="@Url(l: "")">All of Pune</a>
+        <a class="hc-chip @(string.IsNullOrEmpty(L) ? "on" : "")" href="@Url(l: "")">All of @_city</a>
         @foreach (var loc in _page.Localities)
         {
             <a class="hc-chip @(loc.Slug == L ? "on" : "")" href="@Url(l: loc.Slug)">@loc.Name <span class="hc-n">@loc.Places</span></a>
@@ -64,6 +76,19 @@ else if (_page.Items.Count == 0)
 }
 else
 {
+    @if (_page.Builders is { Count: > 0 } builders)
+    {
+        <section class="hc-bmatches" aria-label="Builders">
+            @foreach (var b in builders)
+            {
+                <a class="hc-bmatch" href="@Fmt.BuilderUrl(b.Slug)">
+                    <Avatar Name="@b.Name" Key="@b.Slug" />
+                    <span><strong>@b.Name</strong><span class="hc-sub">Builder · @b.Projects @(b.Projects == 1 ? "project" : "projects")</span></span>
+                    <span class="hc-bmatch-go" aria-hidden="true">›</span>
+                </a>
+            }
+        </section>
+    }
     <div class="hc-feed">
         @foreach (var card in _page.Items)
         {
@@ -94,18 +119,29 @@ else
     [SupplyParameterFromQuery] public string? S { get; set; }
     [SupplyParameterFromQuery] public string? L { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public int? PageNo { get; set; }
+    [SupplyParameterFromQuery(Name = "city")] public string? City { get; set; }
 
     private FeedPage? _page;
     private FeedKind _kind;
     private StatusFilter _status;
     private int _pageNo;
+    private IReadOnlyList<string> _cities = [];
+    private IReadOnlyList<FeaturedItem> _featured = [];
+    private string _city = "";
 
     protected override async Task OnParametersSetAsync()
     {
         _kind = string.Equals(K, "homes", StringComparison.OrdinalIgnoreCase) ? FeedKind.Homes : FeedKind.Projects;
         _status = S?.ToLowerInvariant() switch { "building" => StatusFilter.UnderConstruction, "ready" => StatusFilter.Ready, _ => StatusFilter.Any };
         _pageNo = Math.Max(1, PageNo ?? 1);
-        _page = await Feeds.GetFeedAsync(new FeedQuery(Q, _kind, _status, string.IsNullOrEmpty(L) ? null : L, _pageNo));
+        _cities = await Feeds.GetCitiesAsync();
+        // The URL's city if we have it, otherwise the first city (Pune for now).
+        _city = _cities.FirstOrDefault(c => string.Equals(c, City, StringComparison.OrdinalIgnoreCase)) ?? _cities.FirstOrDefault() ?? "";
+        var city = _city.Length > 0 ? _city : null;
+        _page = await Feeds.GetFeedAsync(new FeedQuery(Q, _kind, _status, string.IsNullOrEmpty(L) ? null : L, _pageNo, city));
+        // Featured only on the plain first page: once someone searches or filters, show them their results.
+        var plain = string.IsNullOrWhiteSpace(Q) && _status == StatusFilter.Any && string.IsNullOrEmpty(L) && _pageNo == 1;
+        _featured = plain ? await Feeds.GetFeaturedAsync(city) : [];
     }
 
     private static string StatusKey(StatusFilter s) => s == StatusFilter.Ready ? "ready" : "building";
@@ -122,6 +158,11 @@ else
         if (st != StatusFilter.Any) parts.Add($"s={StatusKey(st)}");
         if (!string.IsNullOrEmpty(locality)) parts.Add($"l={Uri.EscapeDataString(locality)}");
         if (page > 1) parts.Add($"page={page}");
+        if (!string.IsNullOrEmpty(City)) parts.Add($"city={Uri.EscapeDataString(City)}");
         return parts.Count == 0 ? "/" : "/?" + string.Join('&', parts);
     }
+
+    /// <summary>Choosing a city starts a fresh feed there; the default city needs no parameter.</summary>
+    private string CityUrl(string city) =>
+        _cities.Count > 0 && string.Equals(city, _cities[0], StringComparison.OrdinalIgnoreCase) ? "/" : $"/?city={Uri.EscapeDataString(city)}";
 }

@@ -13,6 +13,9 @@ public static class FactGroups
     /// <summary>Construction fact shown as "% built" in the project header.</summary>
     public const string WorkDoneKey = "Work done";
 
+    /// <summary>Construction fact present when RERA shows a revised (later) completion date: the project is delayed.</summary>
+    public const string RevisedCompletionKey = "Revised completion";
+
     public static readonly IReadOnlyList<string> Order = [Home, Overview, Construction, Legal, Amenities];
 
     public static int Rank(string group)

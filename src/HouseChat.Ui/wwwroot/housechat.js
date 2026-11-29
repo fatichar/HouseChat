@@ -19,6 +19,16 @@
         return !!(nav && nav.currentEntry && nav.currentEntry.index > 0);
     }
 
+    // 4. Dropdown menus built on <details> (the city picker): close on a click outside or Escape.
+    document.addEventListener('click', function (e) {
+        document.querySelectorAll('details.hc-city[open]').forEach(function (d) {
+            if (!d.contains(e.target)) d.removeAttribute('open');
+        });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') document.querySelectorAll('details.hc-city[open]').forEach(function (d) { d.removeAttribute('open'); });
+    });
+
     // 3. Photo carousel arrows: scroll the track by one slide (swiping needs no script).
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-carousel]');

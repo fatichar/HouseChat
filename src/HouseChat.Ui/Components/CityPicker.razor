@@ -1,0 +1,27 @@
+@* City dropdown in the top bar. A <details> menu, so it opens without script; housechat.js closes it on an outside click.
+   Lists every city that has places, then a note that more are coming. *@
+<details class="hc-city">
+    <summary aria-label="@($"City: {Current}. Change city")">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="12" cy="9.5" r="2.5" fill="currentColor" /></svg>
+        <span>@Current</span>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </summary>
+    <div class="hc-city-menu">
+        @foreach (var city in Cities)
+        {
+            var on = string.Equals(city, Current, StringComparison.OrdinalIgnoreCase);
+            <a href="@Href(city)" class="@(on ? "on" : null)" aria-current="@(on ? "true" : null)">
+                @city
+                @if (on) { <span aria-hidden="true">✓</span> }
+            </a>
+        }
+        <span class="hc-city-soon">More cities coming soon</span>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Cities { get; set; } = [];
+    [Parameter, EditorRequired] public string Current { get; set; } = "";
+    /// <summary>Builds the feed URL for a city.</summary>
+    [Parameter, EditorRequired] public Func<string, string> Href { get; set; } = _ => "/";
+}

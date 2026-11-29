@@ -9,6 +9,17 @@ namespace HouseChat.Ui.Services;
 public interface IFeedService
 {
     Task<FeedPage> GetFeedAsync(FeedQuery query, CancellationToken ct = default);
+
+    /// <summary>Places a moderator has featured, in carousel order; projects and homes together.</summary>
+    Task<IReadOnlyList<FeaturedItem>> GetFeaturedAsync(string? city = null, CancellationToken ct = default);
+
+    /// <summary>Cities that have at least one place, for the city picker.</summary>
+    Task<IReadOnlyList<string>> GetCitiesAsync(CancellationToken ct = default);
+}
+
+public interface IBuilderService
+{
+    Task<BuilderLookup> FindAsync(string slug, CancellationToken ct = default);
 }
 
 public interface IPlaceService

@@ -14,6 +14,10 @@ public static partial class Normalize
     [GeneratedRegex(@"\b(the|by|at|in|of|and|phase|ph|society|chs|coop|housing|apartment|apartments|apt|apts|residency|residence|residences)\b")]
     private static partial Regex NameNoise();
 
+    // Company forms and generic trade words: "Kolte-Patil Developers Ltd" and "Kolte Patil" are one builder.
+    [GeneratedRegex(@"\b(the|and|pvt|private|ltd|limited|llp|inc|co|company|corp|corporation|developer|developers|builder|builders|buildcon|construction|constructions|realty|realtors|real|estate|properties|property|infra|infrastructure|projects|homes|group|enterprises)\b")]
+    private static partial Regex BuilderNoise();
+
     [GeneratedRegex(@"\b(tower|wing|building|bldg|block|blk)\b")]
     private static partial Regex TowerNoise();
 
@@ -33,6 +37,14 @@ public static partial class Normalize
         s = s.Replace("co-op", "coop", StringComparison.Ordinal);
         s = NameNoise().Replace(s, " ");
         return NonAlnum().Replace(s, "");
+    }
+
+    /// <summary>"Kolte-Patil Developers Pvt. Ltd." → "koltepatil". Falls back to the plain name if only filler words remain.</summary>
+    public static string BuilderName(string value)
+    {
+        var folded = Fold(value).Replace("&", " and ", StringComparison.Ordinal);
+        var s = NonAlnum().Replace(BuilderNoise().Replace(folded, " "), "");
+        return s.Length > 0 ? s : NonAlnum().Replace(folded, "");
     }
 
     /// <summary>"Tower A", "Wing-A", "A wing", "Bldg A" → "a".</summary>

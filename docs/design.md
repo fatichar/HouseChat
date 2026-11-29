@@ -1,6 +1,6 @@
 # HouseChat: design (MVP)
 
-Status: approved; M0 and M1 built · 2026-11-29
+Status: approved; M0 and M1 built · 2026-11-30
 
 ## 1. What it is
 
@@ -67,8 +67,10 @@ The approved mockups are from the 2026-11-29 discussion; the chat-first layout w
 4. **Property:** same two states as a project. Both kinds of page open with a swipeable photo carousel (back button over the photos). `/p/{slug}` shows the full header ("Tower C · floor 12 · 3 BHK", never the flat number), tabs Discuss · Details · People, and the latest few messages. Opening a tab collapses the header; Discuss becomes the full-screen chat.
 5. **Layout by width:** phone, one column. From 768px, the feed list sits on the left as a chat list (WhatsApp Web). From 1100px, a third column on the right shows the page's summary and links, replacing ⓘ.
 6. **Back:** returns to the previous page on this site (browser history). Switching tabs or topics inside a page replaces the history entry, so one back leaves the section. With no history (a shared link), it goes up one level instead: section → page → feed.
-7. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists.
-8. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
+7. **Add a place:** pick the type, then enter the society, tower, and flat number. The duplicate check runs live as the user types and sends them to the existing page if one exists. A new project also asks for its builder(s): type-ahead over existing builders (same duplicate rules), lead first, with an optional role such as "JV partner".
+8. **Home page:** a city picker in the top bar (cities that have places, then "More cities coming soon"); a featured carousel of projects and homes, ordered by moderators, shown on the plain first page only. Featuring is editorial; if it is ever sold, paid slots must be labelled.
+9. **Builder page** (`/b/{slug}`): the builder's projects with RERA delay status, average rating across its projects, and post counts. Project pages show builders as chips ("Built by"); search offers matching builders above projects.
+10. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
 
 ### 3.3 Details: grouped, not a wall of fields
 
@@ -100,6 +102,8 @@ places           id, kind ('project' | 'property'),
                  merged_into_id → places (nullable) -- set when merged away
 
 place_facts     place_id, group, key, value, source, as_of     -- grouped details
+builders        id, name, slug (unique), canonical_key (unique), merged_into_id
+project_builders place_id, builder_id, sort (0 = lead), role ('JV partner', ...)   PK(place_id, builder_id)
 place_aliases   slug (unique) → place_id           -- old slugs redirect after merges/renames
 
 memberships      user_id, place_id, role, created_at        PK(user_id, place_id)
@@ -137,6 +141,7 @@ merges           id, from_place_id, into_place_id, moderator_id, at, summary_jso
 ### 4.4 Verified officials (designed now, built later)
 
 - A property's **verified owner** and a project's **builder representative** both use the same mechanism: `place_officials`.
+- **Builder officials (decided 2026-11-30, built later):** a representative is verified once for the builder, and their "Builder official" badge then applies on all of that builder's projects (`builder_officials`), rather than project by project.
 - **How it looks:** their posts get a distinct badge, and their replies are visually set apart. The page header shows "Owner responds here" or "Builder responds here".
 - **What they can't do:** delete, hide, reorder, or pin other people's posts. They get no extra moderation power.
 - **Notifications:** they're notified of new questions on their page.
@@ -296,7 +301,9 @@ docker compose:
 | Photos | Carousel on every project and home page; photos allowed in chat messages and reviews |
 | Discussion layout | Chat-first: full-screen topic chats with quoted replies; reviews stay as cards; three columns on desktop |
 | Offers / brokers | Not in MVP. Chat is the USP. |
-| Builder accounts | Only once there are enough users; designed now as `place_officials` |
+| Builder accounts | Only once there are enough users; verified once per builder, badge on all its projects (later) |
+| Builders | First-class: `builders` + ordered `project_builders` (lead first, optional role); same duplicate rules as places; builder page without its own discussion for now (a builder thread comes later) |
+| Home page | City picker (Pune; more cities coming soon) and a moderator-ordered featured carousel |
 | Verified owners | Same mechanism as builders; built later |
 | Duplicates | Anyone reports, moderator merges, old links redirect |
 | Old societies | Seeded later; launch with under-construction projects |

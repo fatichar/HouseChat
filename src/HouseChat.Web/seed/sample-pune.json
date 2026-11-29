@@ -22,6 +22,7 @@
   "projects": [
     {
       "key": "riverstone",
+      "featured": 1,
       "photos": [
         { "url": "/seed-media/exterior-1.svg", "caption": "Towers A to C from the main road" },
         { "url": "/seed-media/construction-1.svg", "caption": "Tower C, slab 14" },
@@ -44,7 +45,7 @@
         "Amenities": { "Clubhouse": "Yes", "Swimming pool": "Yes", "Gym": "Yes", "Children's play area": "Yes", "EV charging": "Planned" }
       },
       "units": [
-        { "key": "c1203", "tower": "C", "unit": "1203", "config": "3 BHK",
+        { "key": "c1203", "featured": 2, "tower": "C", "unit": "1203", "config": "3 BHK",
           "facts": { "Home": { "Carpet area": "1,180 sq ft", "Facing": "East", "Balconies": "2" } },
           "photos": [
             { "url": "/seed-media/living-1.svg", "caption": "Living room" },
@@ -53,7 +54,7 @@
             { "url": "/seed-media/kitchen-1.svg", "caption": "Kitchen" },
             { "url": "/seed-media/bathroom-1.svg", "caption": "Bathroom" }
           ] },
-        { "key": "a0704", "tower": "A", "unit": "0704", "config": "2 BHK",
+        { "key": "a0704", "featured": 4, "tower": "A", "unit": "0704", "config": "2 BHK",
           "facts": { "Home": { "Carpet area": "760 sq ft", "Facing": "North" } },
           "photos": [
             { "url": "/seed-media/exterior-1.svg", "caption": "Tower A from the garden" },
@@ -94,6 +95,7 @@
     },
     {
       "key": "monsoon",
+      "featured": 3,
       "photos": [
         { "url": "/seed-media/exterior-violet.svg", "caption": "All three towers" },
         { "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse" },
@@ -137,6 +139,7 @@
     },
     {
       "key": "banyan",
+      "featured": 6,
       "photos": [
         { "url": "/seed-media/exterior-teal.svg", "caption": "Both towers" },
         { "url": "/seed-media/garden-1.svg", "caption": "Garden" }
@@ -200,6 +203,7 @@
     },
     {
       "key": "copperleaf",
+      "featured": 5,
       "photos": [
         { "url": "/seed-media/exterior-amber.svg", "caption": "Phase 1" },
         { "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse and pool" },
@@ -208,7 +212,7 @@
       "name": "Copperleaf Towers",
       "locality": "hinjewadi",
       "rera": "P00000000008",
-      "builder": "Sample Developers",
+      "builders": [ { "name": "Sample Developers" }, { "name": "Example Realty Pvt. Ltd.", "role": "JV partner" } ],
       "status": "UnderConstruction",
       "possession": "2027-06-30",
       "config": "2, 3 BHK",

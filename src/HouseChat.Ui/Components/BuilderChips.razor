@@ -1,0 +1,20 @@
+@* "Built by" chips under a project's title: lead builder first, partners with their role. Each opens the builder's page. *@
+@if (Builders is { Count: > 0 })
+{
+    <div class="hc-builders">
+        <span class="hc-builders-label">Built by</span>
+        @foreach (var b in Builders)
+        {
+            <a class="hc-builder-chip" href="@Fmt.BuilderUrl(b.Slug)">
+                <Avatar Name="@b.Name" Key="@b.Slug" />
+                <span>@b.Name</span>
+                @if (!string.IsNullOrEmpty(b.Role)) { <span class="hc-builder-role">@b.Role</span> }
+                <span aria-hidden="true">›</span>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<BuilderRef>? Builders { get; set; }
+}
