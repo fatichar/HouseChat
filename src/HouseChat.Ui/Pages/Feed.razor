@@ -6,7 +6,7 @@
 <header class="hc-bar">
     <div class="hc-wrap hc-wrap-wide hc-bar-in">
         <span class="hc-bar-left">
-            <a href="/" class="hc-brand">HouseChat</a>
+            <BrandLink />
             @if (_cities.Count > 0)
             {
                 <CityPicker Cities="_cities" Current="@_city" Href="CityUrl" />

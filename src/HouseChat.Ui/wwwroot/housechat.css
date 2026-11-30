@@ -23,6 +23,8 @@
     --hc-ink-base: #000000;
     --hc-soft-pct: 16%;
     --hc-ink-pct: 62%;
+    --hc-brand-light-display: block;
+    --hc-brand-dark-display: none;
     color-scheme: light dark;
 }
 
@@ -50,6 +52,8 @@
         --hc-ink-base: #ffffff;
         --hc-soft-pct: 26%;
         --hc-ink-pct: 50%;
+        --hc-brand-light-display: none;
+        --hc-brand-dark-display: block;
     }
 }
 /* Dark picked with the sun / moon button (data-theme="dark"), whatever the device says. Keep these in step with the
@@ -77,6 +81,8 @@
     --hc-ink-base: #ffffff;
     --hc-soft-pct: 26%;
     --hc-ink-pct: 50%;
+    --hc-brand-light-display: none;
+    --hc-brand-dark-display: block;
     color-scheme: dark;
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -112,7 +118,10 @@ h1:focus { outline: none; }
 /* Feed top bar */
 .hc-bar { background: var(--hc-surface); border-bottom: 1px solid var(--hc-border); position: sticky; top: 0; z-index: 10; }
 .hc-bar-in { display: flex; align-items: center; justify-content: space-between; height: 52px; }
-.hc-brand { font-weight: 650; font-size: 18px; text-decoration: none; letter-spacing: -.01em; }
+.hc-brand { display: block; width: fit-content; max-width: 100%; }
+.hc-brand img { max-width: 100%; height: auto; }
+.hc-brand-light { display: var(--hc-brand-light-display); }
+.hc-brand-dark { display: var(--hc-brand-dark-display); }
 .hc-bar-note { font-size: 12px; color: var(--hc-muted); }
 
 /* Search and chips */
