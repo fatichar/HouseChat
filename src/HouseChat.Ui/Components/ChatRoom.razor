@@ -4,6 +4,7 @@
 @inject IDiscussionService Discussion
 @inject IPlaceEvents Events
 @inject IPostingPolicy Policy
+@inject IProfileService Profiles
 @inject ServiceGate Calls
 @inject IJSRuntime JS
 
@@ -51,6 +52,17 @@
                 <span>@(_posters ?? "You can read this topic")</span>
                 @if (CanPetition) { <button type="button" class="hc-link-btn" @onclick="() => _petition = true">Start a petition</button> }
             </div>
+            @if (CanBecomeOwner)
+            {
+                @* Owners may post here and the viewer's role isn't owner: offer the switch, the way to post here. *@
+                <div class="hc-composer-owner">
+                    @if (_pendingFlat is { } pending)
+                    {
+                        <p class="hc-hint">Your claim on @pending is waiting for an owner to accept it.</p>
+                    }
+                    <button type="button" class="hc-btn" disabled="@(!RendererInfo.IsInteractive)" @onclick="() => _owner = true">I own a flat here</button>
+                </div>
+            }
         </div>
     }
     else
@@ -61,6 +73,10 @@
 @if (_petition)
 {
     <PetitionSheet PlaceId="PlaceId" ThreadKey="@ThreadKey" OnClose="() => _petition = false" OnCreated="PetitionCreated" />
+}
+@if (_owner)
+{
+    <OwnerSheet PlaceId="PlaceId" OnClose="() => _owner = false" OnDone="BecameOwner" />
 }
 
 @code {
@@ -88,6 +104,14 @@
     private bool _petition;
     /// <summary>"Only owners post here" for a project topic not every role may post in; null otherwise.</summary>
     private string? _posters;
+    /// <summary>Owners (existing buyers) may post in this project topic.</summary>
+    private bool _ownersPost;
+    /// <summary>The public label of a flat the viewer claimed on this project that waits for an owner to accept it.</summary>
+    private string? _pendingFlat;
+    private bool _owner;
+
+    /// <summary>A member who may only read here, in a topic owners post in: "I own a flat here" switches their role.</summary>
+    private bool CanBecomeOwner => IsProject && _ownersPost && _access.CanPost && _access.Role != MembershipRole.Buyer && Access == TopicAccess.Read;
 
     private string VoteHint => _access.SignedIn ? "Join to vote" : "Sign in to vote";
 
@@ -108,14 +132,34 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (IsProject) _posters = await PostingRules.PostersAsync(Policy, PlaceId, ThreadKey);
+        if (IsProject)
+        {
+            _posters = await PostingRules.PostersAsync(Policy, PlaceId, ThreadKey);
+            _ownersPost = await Policy.PermissionAsync(PlaceId, ThreadKey, MembershipRole.Buyer) == TopicAccess.Post;
+        }
         await Calls.RunAsync(async () =>
         {
             _access = await Members.GetAccessAsync(PlaceId);
             // A private home page hides everyone's posts until it's published again.
             _messages = _access.IsPublished ? [.. await Places.GetChatAsync(PlaceId, ThreadKey)] : [];
+            await LoadPendingFlat();
             return true;
         });
+    }
+
+    private async Task LoadPendingFlat()
+    {
+        _pendingFlat = CanBecomeOwner
+            ? (await Profiles.GetMyPendingClaimsAsync()).FirstOrDefault(c => c.ProjectId == PlaceId)?.FlatLabel
+            : null;
+    }
+
+    private async Task BecameOwner(JoinOutcome outcome)
+    {
+        _owner = false;
+        // A flat given shows what happened to it (its home page, or waiting for its owner); without one the composer says enough.
+        await Joined(outcome);
+        if (!outcome.Result.ClaimedUnit) _joined = null;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -308,6 +352,7 @@
         _access = await Calls.RunAsync(() => Members.GetAccessAsync(PlaceId));
         // Your own messages and reactions now show as yours.
         _messages = [.. await Calls.RunAsync(() => Places.GetChatAsync(PlaceId, ThreadKey))];
+        await Calls.RunAsync(async () => { await LoadPendingFlat(); return true; });
     }
 
     public async ValueTask DisposeAsync()

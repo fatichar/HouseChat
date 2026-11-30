@@ -204,7 +204,8 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
 
         return newest.Select(p => p.DeletedAt is not null
             ? new ChatMessage(
-                p.Id, p.Kind, "", null, p.CreatedAt, false, ctx.Author(p.UserId), 0, 0, null, [], null, p.ParentId, false, [],
+                p.Id, p.Kind, "", null, p.CreatedAt, false, ctx.Author(p.UserId), 0, 0, null, [], null, p.ParentId,
+                Viewer is { } dv && p.UserId == dv, [], // still yours: it stays on your side of the chat
                 threadKeys.GetValueOrDefault(p.ThreadId), Deleted: true)
             : new ChatMessage(
                 p.Id, p.Kind, p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null, ctx.Author(p.UserId),

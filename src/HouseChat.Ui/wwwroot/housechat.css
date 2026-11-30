@@ -161,20 +161,32 @@ h1:focus { outline: none; }
 .hc-seg a.on { background: var(--hc-surface); color: var(--hc-accent-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 
 /* Feed cards */
-.hc-feed { display: grid; gap: 12px; }
+/* Each card: picture on the left of the top section, details on the right, then a footer
+   under a hairline. White throughout; the place's colour shows only on its initials tile. */
+.hc-feed { display: grid; gap: 16px; }
 @media (min-width: 768px) {
-    .hc-feed { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-items: start; }
+    .hc-feed { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; }
 }
-.hc-card { background: var(--hc-surface); border: 1px solid var(--hc-border); border-radius: 16px; overflow: hidden; }
-.hc-card-link { display: block; text-decoration: none; }
+.hc-card { background: var(--hc-surface); border: 1px solid var(--hc-border); border-radius: 16px; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.hc-card:hover { border-color: color-mix(in srgb, var(--hc-fg) 22%, transparent); box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+.hc-card-link { display: flex; flex-direction: column; height: 100%; text-decoration: none; }
 .hc-card-link:hover .hc-card-title { text-decoration: underline; }
-.hc-card-head { display: flex; gap: 10px; align-items: center; padding: 10px 14px; }
-.hc-card-thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: var(--hc-tint); }
-.hc-card-title { font-size: 15px; font-weight: 600; margin: 0; }
+.hc-card-top { display: flex; flex: 1; }
+.hc-card-pic { flex: none; width: 104px; min-height: 104px; align-self: stretch; object-fit: cover; background: var(--hc-tint); }
+.hc-card-ini { display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 650; color: var(--h); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .hc-card-ini { color: color-mix(in srgb, var(--h) 70%, #fff); }
+}
+.hc-card-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; }
+.hc-card-info .hc-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-card-info .hc-tags { margin-top: auto; padding-top: 8px; }
+.hc-card-title { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
 .hc-sub { color: var(--hc-muted); font-size: 12.5px; margin: 0; }
-.hc-card-body { padding: 10px 14px 12px; }
-.hc-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
-.hc-latest { margin: 6px 0 2px; font-size: 14px; }
+.hc-card-foot { border-top: 1px solid var(--hc-border); padding: 10px 14px; }
+.hc-card-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--hc-muted); }
+.hc-card-cta { flex: none; color: var(--hc-accent-ink); font-weight: 550; }
+.hc-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.hc-latest { margin: 0 0 6px; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hc-more { text-align: center; margin: 18px 0; }
 
 /* ---------- Colour: 8 hues ----------
@@ -399,11 +411,13 @@ h1:focus { outline: none; }
 .hc-day span { font-size: 12px; color: var(--hc-muted); background: var(--hc-surface); padding: 3px 10px; border-radius: 8px; border: 1px solid var(--hc-border); }
 .hc-msg { display: flex; gap: 8px; align-items: flex-start; }
 .hc-msg .hc-av { margin-top: 2px; }
-/* Each bubble is tinted in its author's colour; name in the darker shade, badge as a surface-coloured chip. */
+/* Everyone else's bubbles share one neutral colour (yours are the accent tint, below); each author's name keeps their own
+   colour, and their badge is a surface-coloured chip. */
 .hc-bubble {
-    min-width: 0; max-width: min(85%, 36rem); background: var(--h-soft, var(--hc-tint));
+    min-width: 0; max-width: min(85%, 36rem); background: var(--hc-tint);
     border-radius: 4px 14px 14px 14px; padding: 7px 11px 6px;
 }
+.hc-bubble > .hc-acts { --h-ink: var(--hc-muted); }
 .hc-bubble > .hc-post-head .hc-handle { color: var(--h-ink); }
 .hc-bubble .hc-badge:not(.hc-badge-official) { background: var(--hc-surface); color: var(--h-ink); }
 .hc-quote {
@@ -422,7 +436,21 @@ h1:focus { outline: none; }
 .hc-msg-more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .5); color: #fff; font-size: 22px; font-weight: 600; }
 .hc-post-body .hc-msg-photos { margin-top: 8px; }
 
-.hc-bubble .hc-meta { justify-content: flex-end; color: var(--h-ink); opacity: .75; }
+.hc-bubble .hc-meta { justify-content: flex-end; color: var(--hc-muted); }
+/* Your own messages: on the right in the accent tint, no avatar or name; the tail corner moves to the top right. */
+.hc-msg.is-mine { flex-direction: row-reverse; }
+.hc-msg.is-mine > .hc-av { display: none; }
+.hc-msg.is-mine > .hc-bubble {
+    background: var(--hc-accent-soft); --h-ink: var(--hc-accent-ink);
+    border-radius: 14px 4px 14px 14px;
+}
+.hc-msg.is-mine > .hc-bubble > .hc-acts { --h-ink: var(--hc-accent-ink); }
+.hc-msg.is-mine > .hc-bubble .hc-meta { color: var(--hc-accent-ink); opacity: .75; }
+.hc-msg.is-mine > .hc-bubble > .hc-post-head > .hc-handle,
+.hc-msg.is-mine > .hc-bubble > .hc-post-head > .hc-badge:not(.hc-badge-official) { display: none; }
+.hc-msg.is-mine .hc-acts { justify-content: flex-end; }
+.hc-composer-owner { max-width: 52rem; margin: 8px auto 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.hc-composer-owner .hc-hint { margin: 0; flex: 1; }
 .hc-composer { flex: none; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hc-border); background: var(--hc-surface); }
 .hc-composer-box { max-width: 52rem; margin: 0 auto; padding: 9px 14px; border-radius: 22px; background: var(--hc-tint); color: var(--hc-muted); font-size: 14px; }
 

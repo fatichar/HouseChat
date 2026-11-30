@@ -1,64 +1,75 @@
 <article class="hc-card">
     <a class="hc-card-link" href="@Fmt.PlaceUrl(Card.Slug)">
-        <div class="hc-card-head hc-band hc-hue-@Fmt.Hue(Card.Slug)">
+        <div class="hc-card-top">
             @if (Card.PhotoUrl is not null)
             {
-                <img class="hc-card-thumb" src="@Card.PhotoUrl" alt="" loading="lazy" decoding="async" />
+                <img class="hc-card-pic" src="@Card.PhotoUrl" alt="" loading="lazy" decoding="async" />
             }
             else
             {
-                <Avatar Name="@Card.Title" Key="@Card.Slug" />
+                <span class="hc-card-pic hc-card-ini hc-hue-@Fmt.Hue(Card.Slug)" aria-hidden="true">@Fmt.Initials(Card.Title)</span>
             }
-            <div>
+            <div class="hc-card-info">
                 <h2 class="hc-card-title">@Card.Title</h2>
-                <div class="hc-sub">
-                    @if (Card.ParentTitle is not null)
-                    {
-                        <span>in @Card.ParentTitle · @Card.LocalityName</span>
-                    }
-                    else
-                    {
-                        <span>@Card.LocalityName</span>
-                        @if (Card.Builder is not null) { <span> · @Card.Builder</span> }
-                    }
-                </div>
+                @if (Card.ParentTitle is not null)
+                {
+                    <p class="hc-sub">in @Card.ParentTitle</p>
+                    <p class="hc-sub">@Card.LocalityName</p>
+                }
+                else
+                {
+                    <p class="hc-sub">@Card.LocalityName</p>
+                    @if (Card.Builder is not null) { <p class="hc-sub">@Card.Builder</p> }
+                }
+                @if (Card.Kind == PlaceKind.Project && (Card.Status is not null || Card.ReraVerified))
+                {
+                    <div class="hc-tags">
+                        @if (Card.Status is not null)
+                        {
+                            <span class="hc-tag @(Card.Status == PlaceStatus.UnderConstruction ? "hc-tag-status" : "hc-tag-ready")">@Fmt.Status(Card.Status)@(Card.Possession is { } d && Card.Status == PlaceStatus.UnderConstruction ? $" · {Fmt.Month(d)}" : "")</span>
+                        }
+                        @if (Card.ReraVerified) { <span class="hc-tag hc-tag-rera">RERA ✓</span> }
+                    </div>
+                }
             </div>
         </div>
-        <div class="hc-card-body">
-            @if (Card.Kind == PlaceKind.Project && (Card.Status is not null || Card.ReraVerified))
-            {
-                <div class="hc-tags">
-                    @if (Card.Status is not null)
-                    {
-                        <span class="hc-tag @(Card.Status == PlaceStatus.UnderConstruction ? "hc-tag-status" : "hc-tag-ready")">@Fmt.Status(Card.Status)@(Card.Possession is { } d && Card.Status == PlaceStatus.UnderConstruction ? $" · {Fmt.Month(d)}" : "")</span>
-                    }
-                    @if (Card.ReraVerified) { <span class="hc-tag hc-tag-rera">RERA ✓</span> }
-                </div>
-            }
-            <div class="hc-counts">
-                <span>@Fmt.Count(Card.PostCount) @(Card.PostCount == 1 ? "post" : "posts")</span>
-                @if (Card.Rating is { } r)
-                {
-                    <span>★ @Fmt.Rating(r) (@Card.ReviewCount)</span>
-                }
-                @if (Card.MemberCount > 0)
-                {
-                    <span>@Fmt.Count(Card.MemberCount) @(Card.MemberCount == 1 ? "member" : "members")</span>
-                }
-                @if (Card.Kind == PlaceKind.Project && Card.Config is not null)
-                {
-                    <span>@Card.Config</span>
-                }
-            </div>
+        <div class="hc-card-foot">
             @if (Card.Latest is { } latest)
             {
                 <p class="hc-latest"><span class="hc-handle">@@@latest.AuthorHandle</span> @latest.Body</p>
-                <div class="hc-meta">View all @Fmt.Count(Card.PostCount) · @Fmt.Ago(latest.At)</div>
             }
-            else
-            {
-                <p class="hc-latest hc-muted">No posts yet. Be the first to start the discussion.</p>
-            }
+            <div class="hc-card-meta">
+                <span class="hc-counts">
+                    @if (Card.PostCount > 0)
+                    {
+                        <span>@Fmt.Count(Card.PostCount) @(Card.PostCount == 1 ? "post" : "posts")</span>
+                    }
+                    @if (Card.Rating is { } r)
+                    {
+                        <span>★ @Fmt.Rating(r) (@Card.ReviewCount)</span>
+                    }
+                    @if (Card.MemberCount > 0)
+                    {
+                        <span>@Fmt.Count(Card.MemberCount) @(Card.MemberCount == 1 ? "member" : "members")</span>
+                    }
+                    @if (Card.Kind == PlaceKind.Project && Card.Config is not null)
+                    {
+                        <span>@Card.Config</span>
+                    }
+                    @if (Card.PostCount == 0)
+                    {
+                        <span>No posts yet</span>
+                    }
+                </span>
+                @if (Card.Latest is { } last)
+                {
+                    <span class="hc-card-cta">@Fmt.Ago(last.At)</span>
+                }
+                else
+                {
+                    <span class="hc-card-cta">Start the discussion</span>
+                }
+            </div>
         </div>
     </a>
 </article>
