@@ -159,3 +159,12 @@
         }
     });
 })();
+
+// Account menu (<details>): close it on a click outside or on Escape.
+document.addEventListener('click', e => {
+    document.querySelectorAll('details.hc-account-menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('details.hc-account-menu[open]').forEach(d => { d.open = false; d.querySelector('summary')?.focus(); });
+});

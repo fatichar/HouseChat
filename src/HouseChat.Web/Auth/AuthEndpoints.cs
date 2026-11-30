@@ -36,7 +36,7 @@ public static class AuthEndpoints
             if (identity is null) return Results.Unauthorized();
 
             var moderator = options.Value.IsModerator(identity.Email, identity.EmailVerified);
-            var user = await UpsertAsync(db, identity.Uid, identity.Name ?? LocalPart(identity.Email), moderator, ct);
+            var user = await UpsertAsync(db, identity.Uid, identity.Name ?? LocalPart(identity.Email), moderator, ct, identity.Picture);
             await SignInAsync(http, user);
             return Results.Ok(new { handle = user.Handle, moderator = user.IsModerator });
         });
@@ -60,6 +60,10 @@ public static class AuthEndpoints
         }
     }
 
+    /// <summary>An absolute https URL of at most 1000 characters, or null.</summary>
+    public static string? SafePicture(string? url) =>
+        url is { Length: > 0 and <= 1000 } && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? url : null;
+
     public static string SafeReturn(string? returnUrl) =>
         !string.IsNullOrEmpty(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal)
             ? returnUrl : "/";
@@ -68,7 +72,7 @@ public static class AuthEndpoints
     /// Finds or creates the member for a Firebase uid. Only a new member gets the name from sign-in; an existing member keeps
     /// whatever name they have (they may have edited it), so signing in again never overwrites it.
     /// </summary>
-    public static async Task<User> UpsertAsync(HouseChatDb db, string uid, string? name, bool moderator, CancellationToken ct)
+    public static async Task<User> UpsertAsync(HouseChatDb db, string uid, string? name, bool moderator, CancellationToken ct, string? picture = null)
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.FirebaseUid == uid, ct);
         if (user is null)
@@ -78,6 +82,9 @@ public static class AuthEndpoints
             db.Users.Add(user);
         }
         user.IsModerator = moderator;
+        // The Google profile picture is refreshed on every sign-in (it changes when they change it at Google). Only an
+        // https URL is kept, since it is rendered as an <img src>.
+        if (SafePicture(picture) is { } pic) user.AvatarUrl = pic;
         await db.SaveChangesAsync(ct);
         return user;
     }
@@ -91,6 +98,7 @@ public static class AuthEndpoints
             new(HcClaims.Handle, user.Handle),
         };
         if (user.IsModerator) claims.Add(new Claim(HcClaims.Moderator, "true"));
+        if (SafePicture(user.AvatarUrl) is { } pic) claims.Add(new Claim(HcClaims.Picture, pic));
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
         await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
             new AuthenticationProperties { IsPersistent = true, AllowRefresh = true });

@@ -834,3 +834,25 @@ a.hc-pcard-title:hover { text-decoration: underline; }
 .hc-pet-discuss a { color: var(--hc-accent-ink); font-weight: 600; text-decoration: none; }
 .hc-pet-manage { padding-top: 14px; border-top: 1px solid var(--hc-border); }
 .hc-pet-manage p { margin: 4px 0; }
+
+/* Account menu: your picture or initials in the top bar, opening a small menu */
+.hc-account-menu { position: relative; }
+.hc-account-btn { list-style: none; display: block; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.hc-account-btn::-webkit-details-marker { display: none; }
+.hc-account-btn .hc-av, .hc-account-pic { width: 36px; height: 36px; border-radius: 50%; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; object-fit: cover; }
+.hc-account-btn:hover .hc-av, .hc-account-btn:hover .hc-account-pic { box-shadow: 0 0 0 3px var(--hc-tint); }
+.hc-account-btn:focus-visible { outline: 2px solid var(--hc-accent-ink); outline-offset: 2px; }
+.hc-account-pop {
+    position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 220px; padding: 6px;
+    background: var(--hc-surface); border: 1px solid var(--hc-border); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .12);
+    display: grid; font-size: 14px;
+}
+.hc-account-who { display: grid; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--hc-border); margin-bottom: 4px; }
+.hc-account-who strong { font-weight: 600; color: var(--hc-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-account-who span { font-size: 12.5px; color: var(--hc-muted); }
+.hc-account-pop form { margin: 0; }
+.hc-account-pop a, .hc-account-pop button {
+    display: block; width: 100%; text-align: left; padding: 9px 10px; border-radius: 8px; border: 0; background: none;
+    font: inherit; color: var(--hc-fg); text-decoration: none; cursor: pointer;
+}
+.hc-account-pop a:hover, .hc-account-pop button:hover, .hc-account-pop a:focus-visible, .hc-account-pop button:focus-visible { background: var(--hc-tint); outline: none; }

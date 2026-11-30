@@ -1,20 +1,43 @@
 @inject NavigationManager Nav
 
-@* Top-bar account area. Signed in: your profile, the console link for moderators, and sign out. Signed out: sign in,
+@* Top-bar account area. Signed in: your picture or initials, opening a menu with your profile, the console for moderators, and sign out. Signed out: sign in,
    coming back to this page afterwards. *@
 <AuthorizeView>
     <Authorized>
-        <span class="hc-account">
-            @if (context.User.HasClaim(HcClaims.Moderator, "true"))
-            {
-                <a class="hc-account-admin" href="/admin">Console</a>
-            }
-            <a class="hc-account-handle" href="/me" title="Your profile">@@@context.User.FindFirst(HcClaims.Handle)?.Value</a>
-            <form method="post" action="/auth/signout" data-enhance="false">
-                <AntiforgeryToken />
-                <button type="submit">Sign out</button>
-            </form>
-        </span>
+        @{
+            var name = context.User.Identity?.Name ?? "";
+            var handle = context.User.FindFirst(HcClaims.Handle)?.Value ?? "";
+            var picture = context.User.FindFirst(HcClaims.Picture)?.Value;
+        }
+        @* A <details> menu opens without JavaScript, so it works on static pages too; housechat.js closes it on an outside
+           click or Escape. *@
+        <details class="hc-account-menu">
+            <summary class="hc-account-btn" aria-label="Your account">
+                @if (picture is not null)
+                {
+                    <img class="hc-account-pic" src="@picture" alt="" referrerpolicy="no-referrer" width="36" height="36" />
+                }
+                else
+                {
+                    <Avatar Name="@name" Key="@handle" />
+                }
+            </summary>
+            <div class="hc-account-pop" role="menu">
+                <div class="hc-account-who">
+                    <strong>@name</strong>
+                    <span>@@@handle</span>
+                </div>
+                <a role="menuitem" href="/me">Your profile</a>
+                @if (context.User.HasClaim(HcClaims.Moderator, "true"))
+                {
+                    <a role="menuitem" href="/admin">Console</a>
+                }
+                <form method="post" action="/auth/signout" data-enhance="false">
+                    <AntiforgeryToken />
+                    <button role="menuitem" type="submit">Sign out</button>
+                </form>
+            </div>
+        </details>
     </Authorized>
     <NotAuthorized>
         <a class="hc-account-signin" href="@SignInHref" data-enhance-nav="false">Sign in</a>
