@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet restore
@@ -47,7 +47,7 @@ jobs:
       web-image: ${{ steps.publish.outputs.web-image }}
       ingest-image: ${{ steps.publish.outputs.ingest-image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build Linux images
@@ -111,7 +111,7 @@ jobs:
       VPS_PORT: ${{ vars.VPS_PORT || '22222' }}
       VPS_USER: ${{ vars.VPS_USER || 'ubuntu' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Prepare verified SSH connection
