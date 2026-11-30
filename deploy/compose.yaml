@@ -34,6 +34,7 @@ services:
       # Moderators (Google accounts allowed into /admin): set in /opt/housechat/.env, never in the repo.
       Auth__Moderators__0: ${MODERATOR_EMAIL_1:-}
       Auth__Moderators__1: ${MODERATOR_EMAIL_2:-}
+      Auth__Firebase__AuthDomain: ${FIREBASE_AUTH_DOMAIN:-housechat.in}
       Admin__ApiKey: ${ADMIN_API_KEY:-}
       AllowedHosts: housechat.in;www.housechat.in;localhost;127.0.0.1
     ports:
