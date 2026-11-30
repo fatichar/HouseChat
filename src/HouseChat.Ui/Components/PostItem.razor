@@ -2,7 +2,7 @@
     <Avatar Name="@Post.Author.DisplayName" Key="@Post.Author.Handle" />
     <div class="hc-post-body">
         <div class="hc-post-head">
-            <span class="hc-handle">@Post.Author.Handle</span>
+            <span class="hc-handle" title="@@@Post.Author.Handle">@Post.Author.DisplayName</span>
             @if (Post.Author.Official is { } official)
             {
                 <span class="hc-badge hc-badge-official">@Fmt.Official(official) ✓</span>

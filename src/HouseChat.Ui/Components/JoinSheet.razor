@@ -1,0 +1,77 @@
+@inject IMembershipService Members
+@inject ServiceGate Calls
+
+@* "How are you connected?": a self-declared role, and for an existing buyer on a project, their unit. *@
+<Sheet Title="How are you connected?" OnClose="OnClose">
+    <div class="hc-pills" role="radiogroup" aria-label="Your role">
+        @foreach (var role in Roles.All)
+        {
+            var on = role == _role;
+            <button type="button" class="hc-pill @(on ? "on" : "")" role="radio" aria-checked="@(on ? "true" : "false")"
+                    @onclick="() => PickRole(role)">@Fmt.Role(role)</button>
+        }
+    </div>
+    <p class="hc-hint">Shown as a badge on your posts. You can change it later.</p>
+
+    @if (IsProject && _role == MembershipRole.Buyer)
+    {
+        @if (_units is null)
+        {
+            <p class="hc-hint">Loading units…</p>
+        }
+        else
+        {
+            <UnitPicker Choices="_units" @bind-Value="_unit" />
+            @if (_units.Count > 0 && _unit is null)
+            {
+                <p class="hc-hint">Not ready to pick it? You can add your unit later from your profile.</p>
+            }
+        }
+    }
+
+    @if (_error is not null)
+    {
+        <p class="hc-error" role="alert">@_error</p>
+    }
+    <div class="hc-sheet-actions">
+        <button type="button" class="hc-btn" disabled="@(_role is null || _busy)" @onclick="Join">@(_busy ? "Joining…" : "Join")</button>
+    </div>
+</Sheet>
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    [Parameter] public bool IsProject { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<JoinOutcome> OnJoined { get; set; }
+
+    private MembershipRole? _role;
+    private IReadOnlyList<UnitChoice>? _units;
+    private UnitChoice? _unit;
+    private bool _busy;
+    private string? _error;
+
+    private async Task PickRole(MembershipRole role)
+    {
+        _role = role;
+        _error = null;
+        if (role == MembershipRole.Buyer && IsProject && _units is null)
+            _units = await Calls.RunAsync(() => Members.GetUnitChoicesAsync(PlaceId));
+    }
+
+    private async Task Join()
+    {
+        if (_role is not { } role) return;
+        _busy = true;
+        _error = null;
+        var unit = role == MembershipRole.Buyer ? _unit : null;
+        var result = await Calls.RunAsync(() => Members.JoinAsync(PlaceId, role, unit?.UnitId));
+        _busy = false;
+        if (!result.Ok || result.Value is null)
+        {
+            _error = result.Error ?? "That didn't work. Try again.";
+            return;
+        }
+        var title = unit is null ? null : HouseChat.Domain.Place.UnitLabel(unit.Tower, unit.Floor, unit.Config);
+        await OnJoined.InvokeAsync(new JoinOutcome(result.Value, title));
+    }
+}

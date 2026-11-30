@@ -63,28 +63,28 @@ public static class Fmt
     /// <summary>The badge next to an author's name: their relation to this place.</summary>
     public static string Role(MembershipRole role) => role switch
     {
-        MembershipRole.Owner => "Owner",
-        MembershipRole.Resident => "Resident",
-        MembershipRole.Tenant => "Tenant",
-        MembershipRole.Buyer => "Booked buyer",
-        MembershipRole.Prospect => "House hunting",
-        MembershipRole.Visitor => "Visitor",
+        MembershipRole.Buyer => "Existing buyer",
+        MembershipRole.Prospect => "Prospective buyer",
+        MembershipRole.Tenant => "Tenant / resident",
+        MembershipRole.BuilderRep => "Builder rep",
+        MembershipRole.Finance => "Bank / finance",
+        MembershipRole.Broker => "Broker",
         _ => role.ToString(),
     };
 
     public static string RolePlural(MembershipRole role, int n) => (role, n == 1) switch
     {
-        (MembershipRole.Owner, true) => "owner",
-        (MembershipRole.Owner, false) => "owners",
-        (MembershipRole.Resident, true) => "resident",
-        (MembershipRole.Resident, false) => "residents",
-        (MembershipRole.Tenant, true) => "tenant",
-        (MembershipRole.Tenant, false) => "tenants",
-        (MembershipRole.Buyer, true) => "booked buyer",
-        (MembershipRole.Buyer, false) => "booked buyers",
-        (MembershipRole.Prospect, _) => "house hunting",
-        (MembershipRole.Visitor, true) => "visitor",
-        (MembershipRole.Visitor, false) => "visitors",
+        (MembershipRole.Buyer, true) => "existing buyer",
+        (MembershipRole.Buyer, false) => "existing buyers",
+        (MembershipRole.Prospect, true) => "prospective buyer",
+        (MembershipRole.Prospect, false) => "prospective buyers",
+        (MembershipRole.Tenant, true) => "tenant / resident",
+        (MembershipRole.Tenant, false) => "tenants / residents",
+        (MembershipRole.BuilderRep, true) => "builder rep",
+        (MembershipRole.BuilderRep, false) => "builder reps",
+        (MembershipRole.Finance, _) => "bank / finance",
+        (MembershipRole.Broker, true) => "broker",
+        (MembershipRole.Broker, false) => "brokers",
         _ => role.ToString(),
     };
 

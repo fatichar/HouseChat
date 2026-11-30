@@ -1,0 +1,16 @@
+@page "/me"
+
+@* Your profile (section 3.2, screen 11). The page is static; the profile itself is an interactive island. *@
+
+<PageTitle>Your profile · HouseChat</PageTitle>
+
+<header class="hc-bar">
+    <div class="hc-wrap hc-bar-in">
+        <a href="/" class="hc-brand">HouseChat</a>
+        <AccountMenu />
+    </div>
+</header>
+
+<main class="hc-wrap hc-main">
+    <ProfilePanel @rendermode="Islands.Mode" />
+</main>

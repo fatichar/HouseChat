@@ -14,6 +14,10 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<PlaceFact> PlaceFacts => Set<PlaceFact>();
     public DbSet<PlacePhoto> PlacePhotos => Set<PlacePhoto>();
     public DbSet<PlaceAlias> PlaceAliases => Set<PlaceAlias>();
+    public DbSet<ProjectUnit> ProjectUnits => Set<ProjectUnit>();
+    public DbSet<UnitClaim> UnitClaims => Set<UnitClaim>();
+    public DbSet<HomeNote> HomeNotes => Set<HomeNote>();
+    public DbSet<HomePhoto> HomePhotos => Set<HomePhoto>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<PlaceOfficial> PlaceOfficials => Set<PlaceOfficial>();
     public DbSet<DiscussionThread> Threads => Set<DiscussionThread>();
@@ -43,6 +47,7 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
         configurationBuilder.Properties<ReactionType>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<ReportKind>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<ReportStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<ClaimStatus>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -93,6 +98,8 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasOne(x => x.Locality).WithMany().HasForeignKey(x => x.LocalityId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.IsPublished).HasDefaultValue(true);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.PublishedById).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Threads).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Facts).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Photos).WithOne().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
@@ -165,6 +172,50 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasIndex(x => x.PlaceId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ProjectUnit>(e =>
+        {
+            e.ToTable("project_units");
+            // One flat, one row: the same rule as places. Re-listing a flat resolves to the existing row.
+            e.HasIndex(x => x.CanonicalKey).IsUnique();
+            e.HasIndex(x => x.ProjectId);
+            e.Property(x => x.CanonicalKey).HasMaxLength(200);
+            e.Property(x => x.Tower).HasMaxLength(30);
+            e.Property(x => x.UnitNoPrivate).HasMaxLength(30);
+            e.Property(x => x.Config).HasMaxLength(40);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.HomePlaceId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<UnitClaim>(e =>
+        {
+            e.ToTable("unit_claims");
+            e.HasKey(x => new { x.UnitId, x.UserId });
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Status).HasDefaultValue(ClaimStatus.Accepted);
+            e.HasOne<ProjectUnit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.DecidedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<HomeNote>(e =>
+        {
+            e.ToTable("home_notes");
+            e.HasIndex(x => new { x.PlaceId, x.UserId });
+            e.Property(x => x.Body).HasMaxLength(5000);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<HomePhoto>(e =>
+        {
+            e.ToTable("home_photos");
+            e.HasIndex(x => x.PlaceId);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.Caption).HasMaxLength(120);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AddedById).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<PlaceOfficial>(e =>

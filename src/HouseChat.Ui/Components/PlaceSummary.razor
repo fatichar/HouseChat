@@ -50,6 +50,10 @@
             <BuilderChips Builders="Place.Builders" />
         }
         <div class="hc-tags">
+            @if (IsPrivate)
+            {
+                <span class="hc-tag hc-tag-private" title="Only owners of this flat see this page">🔒 Private</span>
+            }
             @if (Place.Parent is not null)
             {
                 <a class="hc-tag hc-tag-link" href="@Fmt.PlaceUrl(Place.Parent.Slug)">Part of @Place.Parent.Title ›</a>
@@ -128,4 +132,6 @@
     /// <summary>Whether the tiles row would show anything but dashes.</summary>
     private bool HasNumbers => Place.Kind == PlaceKind.Property || Place.Possession is not null || Place.WorkDone is not null || Place.ReviewCount > 0;
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>A home page that is still private: shown with a "Private" tag (its owners are the only ones who see it).</summary>
+    [Parameter] public bool IsPrivate { get; set; }
 }

@@ -16,7 +16,7 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130073832_Polls";
+    public override string LastMigrationId => "20261130110500_M2ClaimApproval";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -129,6 +129,94 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_threads_place_id_key");
 
                 b.ToTable("threads");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.HomeNote", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("EditedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("edited_at");
+
+                b.Property<long>("PlaceId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("place_id");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_home_notes");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_home_notes_user_id");
+
+                b.HasIndex("PlaceId", "UserId")
+                    .HasDatabaseName("ix_home_notes_place_id_user_id");
+
+                b.ToTable("home_notes");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.HomePhoto", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("AddedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("added_by_id");
+
+                b.Property<string>("Caption")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("caption");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<long>("PlaceId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("place_id");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("url");
+
+                b.HasKey("Id")
+                    .HasName("pk_home_photos");
+
+                b.HasIndex("AddedById")
+                    .HasDatabaseName("ix_home_photos_added_by_id");
+
+                b.HasIndex("PlaceId")
+                    .HasDatabaseName("ix_home_photos_place_id");
+
+                b.ToTable("home_photos");
             });
 
         modelBuilder.Entity("HouseChat.Domain.Locality", b =>
@@ -282,6 +370,12 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("floor");
 
+                b.Property<bool>("IsPublished")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_published");
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -315,6 +409,14 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasMaxLength(120)
                     .HasColumnType("character varying(120)")
                     .HasColumnName("public_slug");
+
+                b.Property<DateTimeOffset?>("PublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_at");
+
+                b.Property<long?>("PublishedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("published_by_id");
 
                 b.Property<string>("ReraId")
                     .HasMaxLength(30)
@@ -378,6 +480,9 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.HasIndex("PublicSlug")
                     .IsUnique()
                     .HasDatabaseName("ix_places_public_slug");
+
+                b.HasIndex("PublishedById")
+                    .HasDatabaseName("ix_places_published_by_id");
 
                 b.HasIndex("ReraId")
                     .IsUnique()
@@ -878,6 +983,69 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.ToTable("project_registrations");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.ProjectUnit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("CanonicalKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("canonical_key");
+
+                b.Property<string>("Config")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("config");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int?>("Floor")
+                    .HasColumnType("integer")
+                    .HasColumnName("floor");
+
+                b.Property<long?>("HomePlaceId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("home_place_id");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("Tower")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("tower");
+
+                b.Property<string>("UnitNoPrivate")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("unit_no_private");
+
+                b.HasKey("Id")
+                    .HasName("pk_project_units");
+
+                b.HasIndex("CanonicalKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_project_units_canonical_key");
+
+                b.HasIndex("HomePlaceId")
+                    .HasDatabaseName("ix_project_units_home_place_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_project_units_project_id");
+
+                b.ToTable("project_units");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Reaction", b =>
             {
                 b.Property<long>("PostId")
@@ -980,6 +1148,48 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.ToTable("reports");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.UnitClaim", b =>
+            {
+                b.Property<long>("UnitId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_id");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("user_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<long?>("DecidedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("decided_by_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("Accepted")
+                    .HasColumnName("status");
+
+                b.HasKey("UnitId", "UserId")
+                    .HasName("pk_unit_claims");
+
+                b.HasIndex("DecidedById")
+                    .HasDatabaseName("ix_unit_claims_decided_by_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_unit_claims_user_id");
+
+                b.ToTable("unit_claims");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.User", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1051,6 +1261,39 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_threads_places_place_id");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.HomeNote", b =>
+            {
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany()
+                    .HasForeignKey("PlaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_home_notes_places_place_id");
+
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_home_notes_users_user_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.HomePhoto", b =>
+            {
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("AddedById")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_home_photos_users_added_by_id");
+
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany()
+                    .HasForeignKey("PlaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_home_photos_places_place_id");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Membership", b =>
             {
                 b.HasOne("HouseChat.Domain.Place", null)
@@ -1118,6 +1361,12 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_places_places_parent_id");
+
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("PublishedById")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_places_users_published_by_id");
 
                 b.Navigation("Locality");
 
@@ -1296,6 +1545,22 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_project_registrations_places_place_id");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.ProjectUnit", b =>
+            {
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany()
+                    .HasForeignKey("HomePlaceId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_project_units_places_home_place_id");
+
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_project_units_places_project_id");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Reaction", b =>
             {
                 b.HasOne("HouseChat.Domain.Post", null)
@@ -1346,6 +1611,29 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_reports_users_reporter_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.UnitClaim", b =>
+            {
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("DecidedById")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_unit_claims_users_decided_by_id");
+
+                b.HasOne("HouseChat.Domain.ProjectUnit", null)
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_unit_claims_project_units_unit_id");
+
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_unit_claims_users_user_id");
             });
 
         modelBuilder.Entity("HouseChat.Domain.Place", b =>

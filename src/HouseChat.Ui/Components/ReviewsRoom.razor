@@ -1,0 +1,173 @@
+@implements IDisposable
+@inject IPlaceService Places
+@inject IMembershipService Members
+@inject IDiscussionService Discussion
+@inject IPlaceEvents Events
+@inject ServiceGate Calls
+
+@* The Reviews topic (interactive island): rated cards, most helpful first, and "Write a review" / "Edit your review"
+   for members. One review per member per page; saving again edits it. *@
+<div class="hc-room">
+    <div class="hc-scroll">
+        <p class="hc-blurb">@Blurb Most helpful first.</p>
+        <Posts Items="_reviews" Empty="No reviews yet." />
+    </div>
+    @if (_joined is not null)
+    {
+        <div class="hc-room-notice">
+            <JoinNotice Outcome="_joined" OnClose="() => _joined = null" />
+        </div>
+    }
+    @if (!_access.IsPublished)
+    {
+        <div class="hc-composer"><div class="hc-composer-box">Discussion opens when the page is published.</div></div>
+    }
+    else if (_access.CanPost)
+    {
+        <div class="hc-composer hc-takepart">
+            <button type="button" class="hc-btn hc-btn-wide" @onclick="Open">@(_mine is null ? "Write a review" : "Edit your review")</button>
+        </div>
+    }
+    else
+    {
+        <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="true" OnJoined="Joined" />
+    }
+</div>
+
+@if (_open)
+{
+    <Sheet Title="@(_mine is null ? "Write a review" : "Edit your review")" OnClose="() => _open = false">
+        <div class="hc-stars-pick" role="radiogroup" aria-label="Rating">
+            @for (var i = 1; i <= 5; i++)
+            {
+                var n = i;
+                <button type="button" class="@(n <= _rating ? "on" : "")" role="radio" aria-checked="@(n == _rating ? "true" : "false")"
+                        aria-label="@n star@(n == 1 ? "" : "s")" @onclick="() => _rating = n">★</button>
+            }
+            <span class="hc-hint">@RatingWord</span>
+        </div>
+        <label class="hc-field">
+            <span>Your review</span>
+            <textarea class="hc-input" rows="5" maxlength="2000" placeholder="What's it like? Construction, handover, the builder, living here."
+                      @bind="_body" @bind:event="oninput"></textarea>
+        </label>
+        <PhotoThumbs Photos="_photos" OnRemove="p => _photos.Remove(p)" />
+        <div class="hc-sheet-photos">
+            @if (Room > 0)
+            {
+                <label class="hc-btn hc-btn-quiet hc-btn-small">
+                    Add photos
+                    <InputFile class="hc-sr" multiple accept="image/jpeg,image/png" OnChange="PickPhotos" />
+                </label>
+            }
+            <span class="hc-hint">@(_existingPhotos > 0 ? $"{_existingPhotos} already on your review · " : "")Up to 4 · JPEG or PNG · 5 MB each</span>
+        </div>
+        @if (_error is not null)
+        {
+            <p class="hc-error" role="alert">@_error</p>
+        }
+        <div class="hc-sheet-actions">
+            <button type="button" class="hc-btn" disabled="@(_busy || _rating == 0)" @onclick="Save">@(_busy ? "Saving…" : "Save review")</button>
+        </div>
+    </Sheet>
+}
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    [Parameter] public string Blurb { get; set; } = "";
+
+    private List<PostView> _reviews = [];
+    private ChatMessage? _mine;
+    private PlaceAccess _access = PlaceAccess.None;
+    private JoinOutcome? _joined;
+    private IDisposable? _subscription;
+    private bool _open;
+    private int _rating;
+    private string _body = "";
+    private readonly List<PendingPhoto> _photos = [];
+    private int _existingPhotos;
+    private bool _busy;
+    private string? _error;
+
+    private int Room => 4 - _existingPhotos - _photos.Count;
+
+    private string RatingWord => _rating switch
+    {
+        1 => "Poor", 2 => "Below average", 3 => "Average", 4 => "Good", 5 => "Excellent", _ => "Tap to rate",
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync(withAccess: true);
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            _subscription = Events.Subscribe(PlaceId, e => _ = InvokeAsync(async () =>
+            {
+                try
+                {
+                    await LoadAsync(withAccess: false);
+                    StateHasChanged();
+                }
+                catch (InvalidOperationException) { }
+            }));
+    }
+
+    private Task LoadAsync(bool withAccess) => Calls.RunAsync(async () =>
+    {
+        if (withAccess) _access = await Members.GetAccessAsync(PlaceId);
+        _reviews = (await Places.GetPostsAsync(PlaceId, "reviews"))
+            .OrderByDescending(r => r.Helpful).ThenByDescending(r => r.CreatedAt).ToList();
+        _mine = _access.SignedIn
+            ? (await Places.GetChatAsync(PlaceId, "reviews")).FirstOrDefault(m => m.Mine && !m.Deleted && m.Kind == PostKind.Review && m.ParentId is null)
+            : null;
+        return true;
+    });
+
+    private void Open()
+    {
+        _rating = _mine?.Rating ?? 0;
+        _body = _mine?.Body ?? "";
+        _existingPhotos = _mine?.Photos?.Count ?? 0;
+        _photos.Clear();
+        _error = null;
+        _open = true;
+    }
+
+    private async Task PickPhotos(InputFileChangeEventArgs e)
+    {
+        var (photos, error) = await PhotoIntake.ReadAsync(PhotoIntake.Picked(e), Room, 4);
+        _photos.AddRange(photos);
+        _error = error;
+    }
+
+    private async Task Save()
+    {
+        _busy = true;
+        _error = null;
+        var uploads = _photos.Select(p => p.ToUpload()).ToList();
+        try
+        {
+            var result = await Calls.RunAsync(() => Discussion.SaveReviewAsync(new NewReview(PlaceId, _rating, _body, uploads)));
+            if (!result.Ok)
+            {
+                _error = result.Error ?? "That didn't save. Try again.";
+                return;
+            }
+            _open = false;
+            await LoadAsync(withAccess: false);
+        }
+        finally
+        {
+            foreach (var u in uploads) await u.Content.DisposeAsync();
+            _busy = false;
+        }
+    }
+
+    private async Task Joined(JoinOutcome outcome)
+    {
+        _joined = outcome;
+        await LoadAsync(withAccess: true);
+    }
+
+    public void Dispose() => _subscription?.Dispose();
+}

@@ -1,6 +1,8 @@
 @* A topic as a chat: oldest at the top, newest at the bottom, opened scrolled to the bottom.
-   The scroller uses flex-direction: column-reverse, which starts at the bottom without any script. *@
-<div class="hc-chat @(Preview ? "hc-chat-preview" : "")" role="log" aria-label="Messages">
+   The scroller uses flex-direction: column-reverse, which starts at the bottom without any script.
+   Static (a preview, or before the live chat connects) it only shows messages; inside ChatRoom it also shows
+   Helpful / I'm in / Reply / Edit / Delete and lets members vote in polls. *@
+<div class="hc-chat @(Preview ? "hc-chat-preview" : "")" role="log" aria-label="Messages" @ref="Scroller">
     <div class="hc-chat-inner">
         @if (Messages.Count == 0)
         {
@@ -15,15 +17,22 @@
                 day = d;
                 <div class="hc-day"><span>@Fmt.Day(d)</span></div>
             }
-            <article class="hc-msg @(m.Author.Official is not null ? "is-official" : "")" id="post-@m.Id">
+            var deleted = m.Deleted || Deleted?.Contains(m.Id) == true;
+            <article class="hc-msg @(m.Author.Official is not null ? "is-official" : "") @(m.Mine ? "is-mine" : "")" id="post-@m.Id" @key="m.Id">
                 <Avatar Name="@m.Author.DisplayName" Key="@m.Author.Handle" />
                 <div class="hc-bubble hc-hue-@Fmt.Hue(m.Author.Handle)">
+                    @if (deleted)
+                    {
+                        <p class="hc-text hc-deleted">Message deleted</p>
+                    }
+                    else
+                    {
                     @if (m.Quote is { } q)
                     {
                         <div class="hc-quote hc-hue-@Fmt.Hue(q.AuthorHandle)"><span class="hc-handle">@q.AuthorHandle</span> @q.Body</div>
                     }
                     <div class="hc-post-head">
-                        <span class="hc-handle">@m.Author.Handle</span>
+                        <span class="hc-handle" title="@@@m.Author.Handle">@m.Author.DisplayName</span>
                         @if (m.Author.Official is { } official)
                         {
                             <span class="hc-badge hc-badge-official">@Fmt.Official(official) ✓</span>
@@ -45,14 +54,52 @@
                     <p class="hc-text">@m.Body</p>
                     @if (m.Poll is { } poll)
                     {
-                        <PollBlock Poll="poll" Key="m.Id" />
+                        <PollBlock Poll="poll" Key="m.Id" CanVote="CanAct" Hint="@VoteHint" OnVote="ids => OnVote.InvokeAsync((m, ids))" />
+                    }
                     }
                     <div class="hc-meta">
-                        @if (m.Kind == PostKind.Deal) { <span class="hc-deal">@m.Joined in</span> }
-                        @if (m.Helpful > 0) { <span>Helpful @m.Helpful</span> }
-                        @if (m.Edited) { <span>edited</span> }
+                        @if (!deleted && !CanAct)
+                        {
+                            @if (m.Kind == PostKind.Deal) { <span class="hc-deal">@m.Joined in</span> }
+                            @if (m.Helpful > 0) { <span>Helpful @m.Helpful</span> }
+                        }
+                        @if (m.Edited && !deleted) { <span>edited</span> }
                         <time datetime="@m.CreatedAt.ToString("O")" title="@Fmt.Date(m.CreatedAt)">@Fmt.Time(m.CreatedAt)</time>
                     </div>
+                    @if (CanAct && !deleted)
+                    {
+                        var mine = m.MyReactions ?? [];
+                        <div class="hc-acts">
+                            @if (m.Kind == PostKind.Deal)
+                            {
+                                var joined = mine.Contains(ReactionType.Join);
+                                <button type="button" class="hc-act hc-act-deal @(joined ? "on" : "")" aria-pressed="@(joined ? "true" : "false")"
+                                        @onclick="() => OnToggle.InvokeAsync((m, ReactionType.Join))">I'm in@(m.Joined > 0 ? $" · {m.Joined}" : "")</button>
+                            }
+                            @{ var helpful = mine.Contains(ReactionType.Helpful); }
+                            <button type="button" class="hc-act @(helpful ? "on" : "")" aria-pressed="@(helpful ? "true" : "false")"
+                                    @onclick="() => OnToggle.InvokeAsync((m, ReactionType.Helpful))">Helpful@(m.Helpful > 0 ? $" · {m.Helpful}" : "")</button>
+                            <button type="button" class="hc-act" @onclick="() => OnReply.InvokeAsync(m)">Reply</button>
+                            @if (m.Mine)
+                            {
+                                @if (m.Kind is not (PostKind.Poll or PostKind.Review))
+                                {
+                                    <button type="button" class="hc-act" @onclick="() => OnEdit.InvokeAsync(m)">Edit</button>
+                                }
+                                @if (_confirmDelete == m.Id)
+                                {
+                                    <span class="hc-act-confirm">Delete this message?
+                                        <button type="button" class="hc-act hc-act-danger" @onclick="() => Delete(m)">Delete</button>
+                                        <button type="button" class="hc-act" @onclick="() => _confirmDelete = null">Cancel</button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="hc-act" @onclick="() => _confirmDelete = m.Id">Delete</button>
+                                }
+                            }
+                        </div>
+                    }
                 </div>
             </article>
         }
@@ -64,4 +111,27 @@
     [Parameter] public string Empty { get; set; } = "No messages yet. Start the conversation.";
     /// <summary>A few recent messages inline on a landing view, rather than a full-height scrolling chat.</summary>
     [Parameter] public bool Preview { get; set; }
+
+    /// <summary>The viewer is a member in a live chat: show reactions, reply, edit and delete, and enable voting.</summary>
+    [Parameter] public bool CanAct { get; set; }
+    /// <summary>Shown under polls when the viewer can't vote.</summary>
+    [Parameter] public string VoteHint { get; set; } = "Sign in to vote";
+    /// <summary>Messages deleted while the chat was open: shown as "Message deleted", like those that arrive deleted (<see cref="ChatMessage.Deleted"/>).</summary>
+    [Parameter] public IReadOnlySet<long>? Deleted { get; set; }
+    [Parameter] public EventCallback<ChatMessage> OnReply { get; set; }
+    [Parameter] public EventCallback<ChatMessage> OnEdit { get; set; }
+    [Parameter] public EventCallback<ChatMessage> OnDelete { get; set; }
+    [Parameter] public EventCallback<(ChatMessage Message, ReactionType Type)> OnToggle { get; set; }
+    [Parameter] public EventCallback<(ChatMessage Message, IReadOnlyCollection<long> Options)> OnVote { get; set; }
+
+    /// <summary>The scrolling element, for keeping the view pinned to the newest message.</summary>
+    public ElementReference Scroller { get; private set; }
+
+    private long? _confirmDelete;
+
+    private async Task Delete(ChatMessage m)
+    {
+        _confirmDelete = null;
+        await OnDelete.InvokeAsync(m);
+    }
 }

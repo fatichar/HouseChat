@@ -6,15 +6,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HouseChat.Web.Services;
 
-public sealed class FeedService(HouseChatDb db) : IFeedService
+public sealed class FeedService(HouseChatDb db, ICurrentUser? me = null) : IFeedService
 {
+    /// <summary>Whose private home pages the lists may include: the signed-in member, read at the start of every public call.</summary>
+    private long? Viewer { get; set; }
+
+    private async Task LoadViewerAsync() => Viewer = me is null ? null : await me.GetUserIdAsync();
+
+    /// <summary>Places a reader may see (excludes private home pages); every listing and count starts from this.</summary>
+    private IQueryable<Place> Visible => db.Places.VisibleTo(db, Viewer);
+
     public const int PageSize = 20;
     private const double FuzzyThreshold = 0.3;
 
     public async Task<FeedPage> GetFeedAsync(FeedQuery query, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var places = db.Places.AsNoTracking().Where(p => p.MergedIntoId == null);
+        await LoadViewerAsync();
+        var places = Visible.AsNoTracking().Where(p => p.MergedIntoId == null);
 
         var kind = query.Kind == FeedKind.Homes ? PlaceKind.Property : PlaceKind.Project;
         var ofKind = places.Where(p => p.Kind == kind);
@@ -118,7 +127,7 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
             {
                 l.Slug,
                 l.Name,
-                Places = db.Places.Count(p => p.LocalityId == l.Id && p.Kind == kind && p.MergedIntoId == null),
+                Places = Visible.Count(p => p.LocalityId == l.Id && p.Kind == kind && p.MergedIntoId == null),
             })
             .Where(l => l.Places > 0)
             .OrderByDescending(l => l.Places).ThenBy(l => l.Name)
@@ -136,7 +145,7 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
                 {
                     b.Slug,
                     b.Name,
-                    Projects = db.ProjectBuilders.Count(x => x.BuilderId == b.Id && db.Places.Any(p => p.Id == x.PlaceId && p.MergedIntoId == null)),
+                    Projects = db.ProjectBuilders.Count(x => x.BuilderId == b.Id && Visible.Any(p => p.Id == x.PlaceId && p.MergedIntoId == null)),
                     Match = HouseChatDb.Similarity(b.Name, search!),
                 })
                 .Where(b => b.Projects > 0)
@@ -151,7 +160,8 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
 
     public async Task<IReadOnlyList<FeaturedItem>> GetFeaturedAsync(string? city = null, CancellationToken ct = default)
     {
-        var featured = db.Places.AsNoTracking().Where(p => p.FeaturedRank != null && p.MergedIntoId == null);
+        await LoadViewerAsync();
+        var featured = Visible.AsNoTracking().Where(p => p.FeaturedRank != null && p.MergedIntoId == null);
         if (!string.IsNullOrWhiteSpace(city)) featured = featured.Where(p => p.Locality!.City == city);
         var rows = await featured
             .OrderBy(p => p.FeaturedRank).ThenBy(p => p.Id)
@@ -191,11 +201,14 @@ public sealed class FeedService(HouseChatDb db) : IFeedService
             r.Rating)).ToList();
     }
 
-    public async Task<IReadOnlyList<string>> GetCitiesAsync(CancellationToken ct = default) =>
-        await db.Localities.AsNoTracking()
-            .Where(l => db.Places.Any(p => p.LocalityId == l.Id && p.MergedIntoId == null))
+    public async Task<IReadOnlyList<string>> GetCitiesAsync(CancellationToken ct = default)
+    {
+        await LoadViewerAsync();
+        return await db.Localities.AsNoTracking()
+            .Where(l => Visible.Any(p => p.LocalityId == l.Id && p.MergedIntoId == null))
             .Select(l => l.City).Distinct().OrderBy(c => c)
             .ToListAsync(ct);
+    }
 
     /// <summary>"Sample Developers, Example Realty" per project id, lead builder first.</summary>
     private async Task<Dictionary<long, string>> BuilderNamesAsync(IEnumerable<long> projectIds, CancellationToken ct)

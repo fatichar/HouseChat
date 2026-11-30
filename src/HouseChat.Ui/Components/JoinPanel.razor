@@ -1,0 +1,34 @@
+@inject NavigationManager Nav
+
+@* Takes the composer's place for anyone who can't post yet: sign in, or join with a role. *@
+<div class="hc-composer hc-takepart">
+    @if (!Access.SignedIn)
+    {
+        <a class="hc-btn hc-btn-wide" href="@SignInHref" data-enhance-nav="false">Sign in to take part</a>
+    }
+    else
+    {
+        <button type="button" class="hc-btn hc-btn-wide" disabled="@(!RendererInfo.IsInteractive)" @onclick="() => _open = true">Join to take part</button>
+    }
+</div>
+@if (_open)
+{
+    <JoinSheet PlaceId="PlaceId" IsProject="IsProject" OnClose="() => _open = false" OnJoined="Joined" />
+}
+
+@code {
+    [Parameter, EditorRequired] public PlaceAccess Access { get; set; } = PlaceAccess.None;
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    [Parameter] public bool IsProject { get; set; }
+    [Parameter] public EventCallback<JoinOutcome> OnJoined { get; set; }
+
+    private bool _open;
+
+    private string SignInHref => "/signin?returnUrl=" + Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri));
+
+    private async Task Joined(JoinOutcome outcome)
+    {
+        _open = false;
+        await OnJoined.InvokeAsync(outcome);
+    }
+}

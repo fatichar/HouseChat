@@ -1,0 +1,285 @@
+@inject IProfileService Profiles
+@inject IMembershipService Members
+@inject IHomeService Homes
+@inject ServiceGate Calls
+
+@* Your profile (interactive island): display name, and "Your pages" with your role on each. *@
+@if (!_loaded)
+{
+    <p class="hc-muted">Loading…</p>
+}
+else if (_profile is null)
+{
+    <section class="hc-signin-card">
+        <h1>Your profile</h1>
+        <p class="hc-muted">Sign in to see your pages and change your name.</p>
+        <a class="hc-btn" href="/signin?returnUrl=%2Fme" data-enhance-nav="false">Sign in</a>
+    </section>
+}
+else
+{
+    <section class="hc-me-card">
+        <div class="hc-me-head">
+            <span class="hc-me-av"><Avatar Name="@_profile.DisplayName" Key="@_profile.Handle" /></span>
+            <div>
+                <h1>@_profile.DisplayName</h1>
+                <p class="hc-sub">@@@_profile.Handle</p>
+            </div>
+        </div>
+        <label class="hc-field">
+            <span>Display name</span>
+            <span class="hc-inline">
+                <input class="hc-input" maxlength="40" disabled="@(!RendererInfo.IsInteractive)" @bind="_name" @bind:event="oninput" autocomplete="name" />
+                <button type="button" class="hc-btn hc-btn-small" disabled="@(_busy || _name.Trim() == _profile.DisplayName || _name.Trim().Length == 0)" @onclick="SaveName">Save</button>
+            </span>
+        </label>
+        <p class="hc-hint">Shown on your posts. Change it any time.</p>
+        @if (_nameMsg is not null)
+        {
+            <p class="@(_nameOk ? "hc-ok" : "hc-error")" role="status">@_nameMsg</p>
+        }
+    </section>
+
+    @if (_pending.Count > 0 || _requests.Count > 0)
+    {
+        <section class="hc-me-card">
+            @if (_pending.Count > 0)
+            {
+                <h2 class="hc-h2">Waiting for an owner to accept</h2>
+                <ul class="hc-mypages">
+                    @foreach (var c in _pending)
+                    {
+                        <li @key="c.UnitId">
+                            <div class="hc-mypage-top">
+                                <a class="hc-mypage-title" href="@Fmt.PlaceUrl(c.ProjectSlug)">
+                                    <strong>@c.FlatLabel</strong>
+                                    <span class="hc-sub">in @c.ProjectTitle · asked @Fmt.Date(c.RequestedAt)</span>
+                                </a>
+                                <span class="hc-tag hc-tag-private">Waiting for an owner to accept</span>
+                            </div>
+                            <div class="hc-mypage-acts">
+                                <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" disabled="@_busy" @onclick="() => Withdraw(c)">Withdraw</button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (_requests.Count > 0)
+            {
+                <ClaimRequests Requests="_requests" ShowFlat="true" Busy="_busy"
+                               OnAccept="r => Decide(() => Homes.AcceptClaimAsync(r.PlaceId, r.UserId))"
+                               OnDecline="r => Decide(() => Homes.DeclineClaimAsync(r.PlaceId, r.UserId))" />
+            }
+            @if (_claimMsg is not null)
+            {
+                <p class="hc-error" role="alert">@_claimMsg</p>
+            }
+        </section>
+    }
+
+    <section class="hc-me-card">
+        <h2 class="hc-h2">Your pages</h2>
+        @if (_pages.Count == 0)
+        {
+            <p class="hc-muted">You haven't joined any pages yet. Open a project and tap “Join to take part”.</p>
+        }
+        <ul class="hc-mypages">
+            @foreach (var p in _pages)
+            {
+                <li @key="p.PlaceId">
+                    <div class="hc-mypage-top">
+                        <Avatar Name="@p.Title" Key="@p.Slug" />
+                        <a class="hc-mypage-title" href="@Fmt.PlaceUrl(p.Slug)">
+                            <strong>@p.Title</strong>
+                            @if (p.ParentTitle is not null) { <span class="hc-sub">in @p.ParentTitle</span> }
+                        </a>
+                        @if (p.IsHome && p.IsPublished == false)
+                        {
+                            <span class="hc-tag hc-tag-private">Private</span>
+                        }
+                        @if (p.Role is { } role)
+                        {
+                            <span class="hc-badge hc-hue-@Fmt.Hue(p.Slug)">@Fmt.Role(role)</span>
+                        }
+                    </div>
+                    <div class="hc-mypage-acts">
+                        @if (p.IsHome && p.IsPublished == false)
+                        {
+                            <button type="button" class="hc-btn hc-btn-small" disabled="@_busy" @onclick="() => Publish(p)">Publish</button>
+                        }
+                        @if (p.Role is { } current)
+                        {
+                            <label class="hc-inline hc-small">
+                                <span class="hc-muted">Role</span>
+                                <select class="hc-input" value="@current" @onchange="e => ChangeRole(p, e)" aria-label="Your role on @p.Title">
+                                    @foreach (var r in Roles.All)
+                                    {
+                                        <option value="@r">@Fmt.Role(r)</option>
+                                    }
+                                </select>
+                            </label>
+                            @if (_confirmLeave == p.PlaceId)
+                            {
+                                <span class="hc-inline hc-small">
+                                    Leave this page?
+                                    <button type="button" class="hc-link-btn hc-danger" @onclick="() => Leave(p)">Leave</button>
+                                    <button type="button" class="hc-link-btn" @onclick="() => _confirmLeave = null">Stay</button>
+                                </span>
+                            }
+                            else
+                            {
+                                <button type="button" class="hc-link-btn" @onclick="() => _confirmLeave = p.PlaceId">Leave</button>
+                            }
+                        }
+                        else
+                        {
+                            <span class="hc-hint">Not taking part in its discussion</span>
+                        }
+                        @if (p.CanAddUnit)
+                        {
+                            <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" @onclick="() => OpenAddUnit(p)">Add your unit</button>
+                        }
+                    </div>
+                    @if (_rowMsg.TryGetValue(p.PlaceId, out var msg))
+                    {
+                        <p class="@(msg.Ok ? "hc-ok" : "hc-error")" role="status">@msg.Text</p>
+                    }
+                </li>
+            }
+        </ul>
+        @if (_added is not null)
+        {
+            <JoinNotice Outcome="_added" OnClose="() => _added = null" />
+        }
+    </section>
+}
+
+@if (_addFor is { } adding)
+{
+    <Sheet Title="Add your unit" OnClose="() => _addFor = null">
+        <p class="hc-hint">@adding.Title</p>
+        @if (_units is null)
+        {
+            <p class="hc-hint">Loading units…</p>
+        }
+        else
+        {
+            <UnitPicker Choices="_units" @bind-Value="_unit" />
+        }
+        @if (_addError is not null)
+        {
+            <p class="hc-error" role="alert">@_addError</p>
+        }
+        <div class="hc-sheet-actions">
+            <button type="button" class="hc-btn" disabled="@(_unit is null || _busy)" @onclick="AddUnit">Add unit</button>
+        </div>
+    </Sheet>
+}
+
+@code {
+    private bool _loaded;
+    private ProfileView? _profile;
+    private IReadOnlyList<MyPage> _pages = [];
+    private string _name = "";
+    private string? _nameMsg;
+    private bool _nameOk;
+    private bool _busy;
+    private long? _confirmLeave;
+    private readonly Dictionary<long, (bool Ok, string Text)> _rowMsg = [];
+
+    private MyPage? _addFor;
+    private IReadOnlyList<UnitChoice>? _units;
+    private UnitChoice? _unit;
+    private string? _addError;
+    private JoinOutcome? _added;
+    private IReadOnlyList<MyPendingClaim> _pending = [];
+    private IReadOnlyList<ClaimRequest> _requests = [];
+    private string? _claimMsg;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _name = _profile?.DisplayName ?? "";
+        _loaded = true;
+    }
+
+    private Task Load() => Calls.RunAsync(async () =>
+    {
+        _profile = await Profiles.GetAsync();
+        _pages = _profile is null ? [] : await Profiles.GetMyPagesAsync();
+        _pending = _profile is null ? [] : await Profiles.GetMyPendingClaimsAsync();
+        _requests = _profile is null ? [] : await Homes.GetClaimRequestsAsync();
+        return true;
+    });
+
+    private async Task Decide(Func<Task<WriteResult>> call)
+    {
+        _busy = true;
+        _claimMsg = null;
+        var result = await Calls.RunAsync(call);
+        _busy = false;
+        if (!result.Ok) _claimMsg = result.Error ?? "That didn't work. Try again.";
+        await Load();
+    }
+
+    private Task Withdraw(MyPendingClaim c) => Decide(() => Members.WithdrawClaimAsync(c.UnitId));
+
+    private async Task SaveName()
+    {
+        _busy = true;
+        var result = await Calls.RunAsync(() => Profiles.SetDisplayNameAsync(_name));
+        _busy = false;
+        _nameOk = result.Ok;
+        _nameMsg = result.Ok ? "Saved." : result.Error ?? "That didn't save. Try again.";
+        if (result.Ok) await Load();
+    }
+
+    private async Task RowAsync(MyPage p, Func<Task<WriteResult>> call, string done)
+    {
+        _busy = true;
+        _rowMsg.Remove(p.PlaceId);
+        var result = await Calls.RunAsync(call);
+        _busy = false;
+        await Load();
+        _rowMsg[p.PlaceId] = result.Ok ? (true, done) : (false, result.Error ?? "That didn't work. Try again.");
+    }
+
+    private Task Publish(MyPage p) => RowAsync(p, () => Homes.PublishAsync(p.PlaceId), "Published. Anyone can read it now.");
+
+    private Task ChangeRole(MyPage p, ChangeEventArgs e) =>
+        Enum.TryParse<MembershipRole>(e.Value as string, out var role)
+            ? RowAsync(p, () => Members.ChangeRoleAsync(p.PlaceId, role), $"You're now shown as {Fmt.Role(role).ToLowerInvariant()}.")
+            : Task.CompletedTask;
+
+    private async Task Leave(MyPage p)
+    {
+        _confirmLeave = null;
+        await RowAsync(p, () => Members.LeaveAsync(p.PlaceId), "You left. You can join again any time.");
+    }
+
+    private async Task OpenAddUnit(MyPage p)
+    {
+        _addFor = p;
+        _unit = null;
+        _addError = null;
+        _units = null;
+        _units = await Calls.RunAsync(() => Members.GetUnitChoicesAsync(p.PlaceId));
+    }
+
+    private async Task AddUnit()
+    {
+        if (_addFor is not { } p || _unit is not { } unit) return;
+        _busy = true;
+        _addError = null;
+        var result = await Calls.RunAsync(() => Members.AddUnitAsync(p.PlaceId, unit.UnitId));
+        _busy = false;
+        if (!result.Ok || result.Value is null)
+        {
+            _addError = result.Error ?? "That didn't work. Try again.";
+            return;
+        }
+        _addFor = null;
+        _added = new JoinOutcome(result.Value, HouseChat.Domain.Place.UnitLabel(unit.Tower, unit.Floor, unit.Config));
+        await Load();
+    }
+}

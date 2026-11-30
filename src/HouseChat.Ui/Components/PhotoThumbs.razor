@@ -1,0 +1,25 @@
+@* Photos waiting to be sent, each with a remove button. *@
+@if (Photos.Count > 0)
+{
+    <ul class="hc-thumbs" aria-label="Photos to send">
+        @foreach (var photo in Photos)
+        {
+            <li @key="photo.Key">
+                @if (photo.Thumb.Length > 0)
+                {
+                    <img src="@photo.Thumb" alt="@photo.Name" />
+                }
+                else
+                {
+                    <span class="hc-thumb-blank">@photo.Name</span>
+                }
+                <button type="button" class="hc-thumb-x" aria-label="Remove @photo.Name" @onclick="() => OnRemove.InvokeAsync(photo)">✕</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PendingPhoto> Photos { get; set; } = [];
+    [Parameter] public EventCallback<PendingPhoto> OnRemove { get; set; }
+}

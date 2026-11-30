@@ -64,13 +64,17 @@ public static class AuthEndpoints
         !string.IsNullOrEmpty(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal)
             ? returnUrl : "/";
 
-    private static async Task<User> UpsertAsync(HouseChatDb db, string uid, string? name, bool moderator, CancellationToken ct)
+    /// <summary>
+    /// Finds or creates the member for a Firebase uid. Only a new member gets the name from sign-in; an existing member keeps
+    /// whatever name they have (they may have edited it), so signing in again never overwrites it.
+    /// </summary>
+    public static async Task<User> UpsertAsync(HouseChatDb db, string uid, string? name, bool moderator, CancellationToken ct)
     {
         var user = await db.Users.SingleOrDefaultAsync(u => u.FirebaseUid == uid, ct);
         if (user is null)
         {
             var display = string.IsNullOrWhiteSpace(name) ? "Member" : name.Trim();
-            user = new User { FirebaseUid = uid, DisplayName = display[..Math.Min(display.Length, 80)], Handle = await FreeHandleAsync(db, display, ct) };
+            user = new User { FirebaseUid = uid, DisplayName = display[..Math.Min(display.Length, 40)], Handle = await FreeHandleAsync(db, display, ct) };
             db.Users.Add(user);
         }
         user.IsModerator = moderator;

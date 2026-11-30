@@ -44,6 +44,13 @@
         "Legal": { "RERA number": "P00000000001", "Promoter": "Sample Developers", "Approvals": "Commencement certificate, Environment clearance" },
         "Amenities": { "Clubhouse": "Yes", "Swimming pool": "Yes", "Gym": "Yes", "Children's play area": "Yes", "EV charging": "Planned" }
       },
+      "unitGenerators": [
+        { "tower": "A", "floorFrom": 1, "floorTo": 7, "flatsPerFloor": 4, "config": "2 BHK" },
+        { "tower": "C", "floorFrom": 1, "floorTo": 14, "flatsPerFloor": 4, "pattern": "{floor}{nn}", "config": "3 BHK" }
+      ],
+      "unitList": [
+        { "tower": "C", "flat": "PH-1", "floor": 15, "config": "4 BHK penthouse" }
+      ],
       "units": [
         { "key": "c1203", "featured": 2, "tower": "C", "unit": "1203", "config": "3 BHK",
           "facts": { "Home": { "Carpet area": "1,180 sq ft", "Facing": "East", "Balconies": "2" } },
@@ -228,19 +235,19 @@
   "members": [
     { "user": "anita", "place": "riverstone", "role": "Buyer" },
     { "user": "vikram", "place": "riverstone", "role": "Buyer" },
-    { "user": "sana", "place": "riverstone", "role": "Resident" },
+    { "user": "sana", "place": "riverstone", "role": "Tenant" },
     { "user": "joseph", "place": "riverstone", "role": "Prospect" },
     { "user": "devika", "place": "riverstone", "role": "Buyer" },
     { "user": "meera", "place": "riverstone", "role": "Buyer" },
-    { "user": "sample_devs", "place": "riverstone", "role": "Visitor" },
+    { "user": "sample_devs", "place": "riverstone", "role": "BuilderRep" },
     { "user": "rahul", "place": "riverstone/c1203", "role": "Tenant" },
-    { "user": "priya", "place": "riverstone/c1203", "role": "Owner" },
+    { "user": "priya", "place": "riverstone/c1203", "role": "Buyer" },
     { "user": "meera", "place": "riverstone/c1203", "role": "Buyer" },
     { "user": "joseph", "place": "riverstone/a0704", "role": "Prospect" },
     { "user": "arjun", "place": "tamarind", "role": "Buyer" },
     { "user": "devika", "place": "tamarind", "role": "Prospect" },
     { "user": "vikram", "place": "monsoon", "role": "Buyer" },
-    { "user": "sana", "place": "banyan", "role": "Resident" },
+    { "user": "sana", "place": "banyan", "role": "Tenant" },
     { "user": "rahul", "place": "banyan", "role": "Tenant" },
     { "user": "arjun", "place": "peacock", "role": "Buyer" },
     { "user": "meera", "place": "copperleaf", "role": "Prospect" }

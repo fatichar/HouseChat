@@ -43,6 +43,13 @@ public class Place
     public int? FeaturedRank { get; set; }
     /// <summary>Set when a moderator merged this place into another.</summary>
     public long? MergedIntoId { get; set; }
+    /// <summary>
+    /// False while a claimed home page is private (section 3.4): only its claimants can see it. Everything else is published.
+    /// Read services must go through <c>PlaceVisibility</c> rather than testing this directly.
+    /// </summary>
+    public bool IsPublished { get; set; } = true;
+    public long? PublishedById { get; set; }
+    public DateTimeOffset? PublishedAt { get; set; }
 
     public List<DiscussionThread> Threads { get; } = [];
     public List<PlaceFact> Facts { get; } = [];

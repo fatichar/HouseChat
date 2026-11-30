@@ -1,6 +1,6 @@
 # HouseChat: design (MVP)
 
-Status: approved; M0 and M1 built · 2026-11-30
+Status: approved; M0 and M1 built, M2 in progress · 2026-11-30
 
 ## 1. What it is
 
@@ -71,6 +71,22 @@ The approved mockups are from the 2026-11-29 discussion; the chat-first layout w
 8. **Home page:** a city picker in the top bar (cities that have places, then "More cities coming soon"); a featured carousel of projects and homes, ordered by moderators, shown on the plain first page only. Featuring is editorial; if it is ever sold, paid slots must be labelled.
 9. **Builder page** (`/b/{slug}`): the builder's projects with RERA delay status, average rating across its projects, and post counts. Project pages show builders as chips ("Built by"); search offers matching builders above projects.
 10. **Report duplicate:** a bottom sheet from the ⋯ menu that finds the other page, takes an optional note, and sends the report.
+11. **Profile** (`/me`): your display name (your Google name by default, editable any time; not unique), and "Your pages" with your role on each, where you can change your role or leave. Home pages that are still private show a "Private · Publish" tag.
+
+### 3.4 Joining, units and your private home page (decided 2026-11-30)
+
+- **Read freely, join to take part.** Anyone can read a published page. Posting, replying, reacting, voting and starting polls need a membership on that page. Without one, the composer is replaced by "Join to take part".
+- **Join sheet:** "How are you connected?" with six self-declared roles: existing buyer, prospective buyer, tenant / resident, builder rep, bank / finance, broker. They show as a plain badge on posts; only verification (section 4.4) adds the ✓. Brokers are labelled as brokers; there are still no listings or offers.
+- **Existing buyers give their unit:** a tower, then a flat number, picked from the project's unit list (`project_units`). If the project has no units listed yet, the buyer joins without one and can add it later from their profile. The flat number is never shown: the sheet says the page will read "Tower C · floor 12 · 3 BHK".
+- **Unit list:** moderators fill it in the console, with a per-tower generator (floors from–to, flats per floor, a numbering pattern such as `{floor}{nn}` giving 1201–1204, optional config) plus edits and JSON import. MahaRERA's unit details are behind a CAPTCHA, so they aren't ingested.
+- **Claiming a unit creates its home page, private.** On the first claim, the flat's home page (`places` kind `property`, under the project) is created with `is_published = false`, and the claimant also becomes a member there with the same role. Several people may claim one unit (co-owners). The first claim is accepted at once; a later claim waits until a current claimant accepts it (on the home page or `/me`), because claims aren't verified. Moderators can see every claim and accept or decline one to settle a dispute. Until accepted, the newcomer is told their claim is waiting and sees only what the public sees. Accepted claimants share the page.
+- **While private,** only accepted claimants can see the page. To anyone else it is "not found", and it isn't in the feed, search, counts or the project's Units tab. Its discussion is closed.
+- **Notice after joining:** "Your home has its own page" with **Open your home page** and **Publish now**, and the line "You can publish it later from the page or your profile". There's no email and no notifications bell.
+- **Publish and unpublish:** any claimant can publish; the other claimants see "Published by <name>" on the page. Any claimant can make it private again at any time, which hides it and everyone's posts on it until it's published again.
+- **Personal record:** claimants can keep the flat's details (config, carpet area, facing, floor), which are shown once published, plus private notes and private photos (JPEG/PNG, 5 MB each, location data removed). Notes and photos are only ever shown to accepted claimants, even after publishing; each person edits or deletes only their own.
+- **Member photos in chat and reviews:** up to 4 per message, 5 MB each, location data removed. Page carousel photos stay moderator-only for now.
+- **Polls:** any member of the page can start one; any member can vote.
+- **Live updates:** an in-process event bus per page pushes new posts, reactions and poll votes to open chats over the Blazor Server circuit. The standalone SignalR hub (section 6.3) is added with the MAUI app.
 
 ### 3.3 Details: grouped, not a wall of fields
 
@@ -88,7 +104,7 @@ Each group is a collapsed `<details>` section. Every fact shows where it came fr
 ### 4.1 Tables (Postgres)
 
 ```
-users            id, firebase_uid (unique), display_name, handle (unique), avatar_url, created_at, is_moderator
+users            id, firebase_uid (unique), display_name (editable, defaults to the Google name), handle (unique, internal), avatar_url, created_at, is_moderator
 localities       id, name, city, slug (unique)
 
 places           id, kind ('project' | 'property'),
@@ -100,6 +116,7 @@ places           id, kind ('project' | 'property'),
                  config, status, possession_date,
                  source ('rera' | 'user'), verified, created_by, created_at,
                  merged_into_id → places (nullable) -- set when merged away
+                 is_published (default true; a claimed home page starts false), published_by, published_at
 
 place_facts     place_id, group, key, value, source, as_of     -- grouped details
 project_registrations place_id, rera_id (unique), registered_name, promoter, pincode, source_url, sort   -- one per MahaRERA phase
@@ -107,9 +124,16 @@ place_photos    place_id, url, caption, sort, source, added_by
 builders        id, name, slug (unique), canonical_key (unique), merged_into_id
 project_builders place_id, builder_id, sort (0 = lead), role ('JV partner', ...)   PK(place_id, builder_id)
 place_aliases   slug (unique) → place_id           -- old slugs redirect after merges/renames
+project_units   id, project_id → places, tower, unit_no_private, floor, config,
+                 canonical_key (unique, the flat key of section 5), home_place_id → places (nullable, set on first claim)
+unit_claims     unit_id, user_id, created_at, status ('accepted' | 'pending' | 'declined'), decided_by, decided_at
+                 PK(unit_id, user_id)   -- co-owners; never public
+home_notes      id, place_id, user_id, body, created_at, edited_at      -- claimants only
+home_photos     id, place_id, url, caption, added_by, created_at        -- claimants only
 
 memberships      user_id, place_id, role, created_at        PK(user_id, place_id)
-                 role ∈ owner | resident | tenant | buyer | prospect | visitor
+                 role ∈ buyer (existing buyer) | prospect | tenant (tenant / resident) | builder_rep | finance | broker
+                 (M2 migration: owner → buyer, resident → tenant, visitor → prospect)
 
 place_officials place_id, user_id, kind ('owner' | 'builder'),
                  status ('pending' | 'verified' | 'revoked'),
@@ -296,7 +320,7 @@ docker compose:
 |---|---|
 | M0 | Solution skeleton, Docker Compose, CI, Postgres migrations, canonical-key library with tests |
 | M1 | Read-only site: feed, search, project and property pages from seeded data. Built with a made-up development sample (`src/HouseChat.Web/seed/sample-pune.json`); the real hand-curated Kharadi file uses the same seed format |
-| M2 | Google sign-in (Firebase), join with role, post, reply, helpful reactions, reviews, group deals, live updates |
+| M2 | Google sign-in (Firebase), editable display name, join with role, unit list and private home pages (section 3.4), post, reply, helpful reactions, reviews, group deals, polls, member photos, live updates |
 | M3 | Add a place with live duplicate check; flats under projects; privacy rules enforced and tested |
 | M4 | Reports, moderator queue, merge with redirects |
 | M5 | MahaRERA ingest for the launch micro-markets, PWA install, deploy to VPS, soft launch |
@@ -318,6 +342,9 @@ docker compose:
 | Builders | First-class: `builders` + ordered `project_builders` (lead first, optional role); same duplicate rules as places; builder page without its own discussion for now (a builder thread comes later) |
 | Home page | City picker (Pune; more cities coming soon) and a moderator-ordered featured carousel |
 | Verified owners | Same mechanism as builders; built later |
+| Join roles | Existing buyer, prospective buyer, tenant / resident, builder rep, bank / finance, broker; self-declared, plain badge |
+| Units | Moderators list each project's towers and flats; an existing buyer picks theirs; the home page is created private on first claim and claimants publish it |
+| Names | Google name by default, editable (phone sign-in comes later); not unique |
 | Duplicates | Anyone reports, moderator merges, old links redirect |
 | Old societies | Seeded later; launch with under-construction projects |
 | Moderation weighting / takedown flow | Not at day one |
@@ -332,7 +359,7 @@ docker compose:
 
 1. **Resolved: MahaRERA.** Reuse is allowed with attribution; ingest politely (section 7).
 2. **Resolved: sign-in.** Firebase Auth with Google sign-in for the MVP; Firebase phone auth later (section 6.2).
-3. **Photos:** decided. Every project and home page has a swipeable photo carousel (`place_photos`), and chat messages and reviews can carry photos (`post_photos`, shown as a grid in the bubble). Development uses sample illustrations from `tools/make-sample-photos.py`. Still open for M2: upload limits (count, size), who may add page photos (members, verified owners only?), and moderation of photos.
+3. **Photos:** decided. Every project and home page has a swipeable photo carousel (`place_photos`), and chat messages and reviews can carry photos (`post_photos`, shown as a grid in the bubble). Development uses sample illustrations from `tools/make-sample-photos.py`. Decided for M2: members add up to 4 photos per message (5 MB each); page carousel photos stay moderator-only. Still open: moderation of photos.
 4. **Moderators:** who are they at launch (you, plus trusted early users)?
 5. **Floor privacy:** in small buildings with few flats per floor, tower plus floor may still identify the flat. Should we show a floor band there?
-6. **Handles:** real names or pseudonyms? Pseudonyms make people more candid; real names build more trust.
+6. **Resolved: names.** The Google name by default, which members can edit (section 3.2, Profile).

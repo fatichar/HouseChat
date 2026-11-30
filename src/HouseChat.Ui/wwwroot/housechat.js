@@ -1,4 +1,5 @@
-// Two small navigation behaviours the server-rendered pages can't express in markup.
+// Small behaviours the server-rendered pages can't express in markup (navigation, the composer's Enter key,
+// live chat scrolling).
 //
 // 1. Back (a[data-back]): go to the previous page in this tab's history when that page is on this
 //    site, like a phone's back button. With no such history (a link opened from WhatsApp), the
@@ -60,6 +61,46 @@
             window.Blazor.navigateTo(replace.getAttribute('href'), { replaceHistoryEntry: true });
         }
     }, true);
+
+    // 6. Composer: Enter sends on a desktop (a real keyboard); Shift+Enter, and Enter on a phone, add a new line.
+    document.addEventListener('keydown', function (e) {
+        var box = e.target && e.target.closest && e.target.closest('textarea[data-enter-send]');
+        if (!box || e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+        if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        e.preventDefault();
+        var send = box.closest('.hc-composer') && box.closest('.hc-composer').querySelector('[data-send]');
+        if (!send) return;
+        // Typed quickly, the server may not have enabled the button yet: give it a moment rather than dropping the Enter.
+        var tries = 0;
+        (function trySend() {
+            if (!send.disabled) send.click();
+            else if (box.value.trim() && ++tries < 10) setTimeout(trySend, 100);
+        })();
+    });
+
+    // 7. Live chat scrolling (ChatRoom). The scroller is column-reverse, so scrollTop is 0 at the newest message and
+    //    negative above it. The chat asks whether the reader is at the bottom before adding a message, and hears when
+    //    they scroll back down so it can hide its "New messages" pill.
+    var watched = new WeakMap();
+    window.hcChat = {
+        atBottom: function (el) { return !el || Math.abs(el.scrollTop) < 48; },
+        toBottom: function (el) { if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); },
+        watch: function (el, dotnet) {
+            if (!el || watched.has(el)) return;
+            var was = true;
+            var onScroll = function () {
+                var now = Math.abs(el.scrollTop) < 48;
+                if (now && !was) dotnet.invokeMethodAsync('ReachedBottom').catch(function () { });
+                was = now;
+            };
+            el.addEventListener('scroll', onScroll, { passive: true });
+            watched.set(el, onScroll);
+        },
+        unwatch: function (el) {
+            var fn = el && watched.get(el);
+            if (fn) { el.removeEventListener('scroll', fn); watched.delete(el); }
+        },
+    };
 
     // 5. Sign in with Google (the /signin page). Firebase signs in in the browser; the server only
     //    receives the resulting ID token, verifies it and sets its own cookie. The Firebase SDK is

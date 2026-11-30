@@ -3,6 +3,7 @@
 @page "/p/{Slug}/t/{Topic}"
 @inject IPlaceService Places
 @inject IFeedService Feeds
+@inject IMembershipService Members
 @inject NavigationManager Nav
 
 @*
@@ -28,20 +29,30 @@
                                 AvatarName="@p.Title" AvatarKey="@p.Slug" />
                     <div class="hc-scroll">
                         <div class="hc-narrow-only">
-                            <PlaceSummary Place="p" Heading="true" BackHref="@LandingBack(p)" />
+                            <PlaceSummary Place="p" Heading="true" BackHref="@LandingBack(p)" IsPrivate="@IsPrivate" />
                         </div>
+                        @if (_access.IsClaimant)
+                        {
+                            <HomeBar @rendermode="Islands.Mode" PlaceId="p.Id" />
+                        }
                         <Tabs Place="p" Active="discuss" />
                         @if (isProject)
                         {
                             <TopicList Place="p" />
+                            <TakePart @rendermode="Islands.Mode" PlaceId="p.Id" IsProject="true" />
+                        }
+                        else if (!p.IsPublished)
+                        {
+                            <p class="hc-chat-empty">Discussion opens when the page is published.</p>
                         }
                         else
                         {
                             <ChatView Messages="_chat" Preview="true" Empty="No posts about this home yet." />
-                            @if (_chat.Count > 0)
-                            {
-                                <p class="hc-open-chat"><a href="@Fmt.SectionUrl(p.Slug, "discuss")">Open the full discussion ›</a></p>
-                            }
+                            <p class="hc-open-chat"><a href="@Fmt.SectionUrl(p.Slug, "discuss")">@(_chat.Count > 0 ? "Open the full discussion ›" : "Start the discussion ›")</a></p>
+                        }
+                        @if (_access.IsClaimant)
+                        {
+                            <HomeRecordView @rendermode="Islands.Mode" PlaceId="p.Id" />
                         }
                         <Attribution Place="p" />
                     </div>
@@ -51,10 +62,14 @@
                     <CompactBar Title="@p.Title" Subtitle="@SectionTitle(p, _section)" BackHref="@Fmt.PlaceUrl(p.Slug)"
                                 InfoHref="@(_section == "details" ? null : Fmt.SectionUrl(p.Slug, "details"))" AvatarName="@p.Title" AvatarKey="@p.Slug" />
                     <Tabs Place="p" Active="@_section" Replace="true" />
+                    @if (_access.IsClaimant)
+                    {
+                        <HomeBar @rendermode="Islands.Mode" PlaceId="p.Id" />
+                    }
                     @if (!isProject && _section == "discuss")
                     {
-                        <ChatView Messages="_chat" Empty="No posts about this home yet." />
-                        <Composer />
+                        <ChatRoom @rendermode="Islands.Mode" PlaceId="p.Id" ThreadKey="@p.Threads[0].Key" IsProject="false"
+                                  Empty="No posts about this home yet. Ask a question or share an update." />
                     }
                     else
                     {
@@ -75,6 +90,7 @@
                                     break;
                                 default:
                                     <TopicList Place="p" />
+                                    <TakePart @rendermode="Islands.Mode" PlaceId="p.Id" IsProject="true" />
                                     break;
                             }
                         </div>
@@ -95,23 +111,19 @@
                     </nav>
                     @if (_view == View.Reviews)
                     {
-                        <div class="hc-scroll">
-                            <p class="hc-blurb">@topic.Blurb Most helpful first.</p>
-                            <Posts Items="_reviews" Empty="No reviews yet." />
-                        </div>
-                        <Composer Placeholder="Sign in to write a review (coming soon)" />
+                        <ReviewsRoom @rendermode="Islands.Mode" PlaceId="p.Id" Blurb="@topic.Blurb" />
                     }
                     else
                     {
-                        <ChatView Messages="_chat" Empty="@($"Nothing here yet. {topic.Blurb}")" />
-                        <Composer />
+                        <ChatRoom @rendermode="Islands.Mode" PlaceId="p.Id" ThreadKey="@topic.Key" IsProject="true"
+                                  Empty="@($"Nothing here yet. {topic.Blurb}")" />
                     }
                     break;
             }
         </main>
 
         <aside class="hc-info" aria-label="About this place">
-            <PlaceSummary Place="p">
+            <PlaceSummary Place="p" IsPrivate="@IsPrivate">
                 <nav class="hc-info-links">
                     <a href="@Fmt.SectionUrl(p.Slug, "discuss")">@(isProject ? "Topics" : "Discussion") <span>@(isProject ? p.Threads.Count : p.PostCount)</span></a>
                     <a href="@Fmt.SectionUrl(p.Slug, "details")">Details <span>›</span></a>
@@ -145,9 +157,12 @@
     private string _section = "discuss";
     private IReadOnlyList<PlaceCard> _side = [];
     private IReadOnlyList<ChatMessage> _chat = [];
-    private IReadOnlyList<PostView> _reviews = [];
+    private PlaceAccess _access = PlaceAccess.None;
     private IReadOnlyList<UnitSummary> _units = [];
     private PeopleSummary? _people;
+
+    /// <summary>A home page still private: only its owners get this far.</summary>
+    private bool IsPrivate => _place is { IsPublished: false };
 
     private bool IsFullChat => _view == View.Topic || (_view == View.Section && _section == "discuss" && _place?.Kind == PlaceKind.Property);
 
@@ -170,20 +185,12 @@
         _view = view;
         _section = Section ?? "discuss";
         var isProject = p.Kind == PlaceKind.Project;
+        // Only a home page has owners (claimants), who get its private record and the publish switch.
+        _access = isProject ? PlaceAccess.None : await Members.GetAccessAsync(p.Id);
         switch (view)
         {
-            case View.Topic:
-                _chat = await Places.GetChatAsync(p.Id, Topic!);
-                break;
-            case View.Reviews:
-                _reviews = (await Places.GetPostsAsync(p.Id, "reviews"))
-                    .OrderByDescending(r => r.Helpful).ThenByDescending(r => r.CreatedAt).ToList();
-                break;
-            case View.Landing when !isProject:
-                _chat = (await Places.GetChatAsync(p.Id, p.Threads[0].Key)).TakeLast(PreviewCount).ToList();
-                break;
-            case View.Section when !isProject && _section == "discuss":
-                _chat = await Places.GetChatAsync(p.Id, p.Threads[0].Key);
+            case View.Landing when !isProject && p.IsPublished:
+                _chat = (await Places.GetChatAsync(p.Id, p.Threads[0].Key)).Where(m => !m.Deleted).TakeLast(PreviewCount).ToList();
                 break;
             case View.Section when _section == "units":
                 _units = await Places.GetUnitsAsync(p.Id);
@@ -212,7 +219,7 @@
 
     private static string Subtitle(PlaceDetail p) => p.Parent is null
         ? $"{p.LocalityName} · {Plural(p.PostCount, "post")}"
-        : $"in {p.Parent.Title} · flat number hidden";
+        : $"{(p.IsPublished ? "" : "Private · ")}in {p.Parent.Title} · flat number hidden";
 
     private string PageTitle(PlaceDetail p)
     {

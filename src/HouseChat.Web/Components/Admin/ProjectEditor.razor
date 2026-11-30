@@ -24,6 +24,10 @@ else
         {
             <a href="@Fmt.PlaceUrl(_slug)" target="_blank" rel="noopener">View page ›</a>
         }
+        @if (Id is not null)
+        {
+            <a href="/admin/projects/@Id/units">Units ›</a>
+        }
     </div>
 
     @if (_saved)
@@ -317,7 +321,8 @@ else
         _photoNote = null;
         long? userId = null;
         if (AuthState is not null && long.TryParse((await AuthState).User.FindFirst(HcClaims.UserId)?.Value, out var uid)) userId = uid;
-        foreach (var file in e.GetMultipleFiles(10))
+        // GetMultipleFiles(n) throws (ending the session) when more than n are picked; take them all and keep ten.
+        foreach (var file in e.GetMultipleFiles(Math.Max(1, e.FileCount)).Take(10))
         {
             try
             {

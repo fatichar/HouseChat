@@ -1,0 +1,111 @@
+@* "Your unit": a tower, then the flat number from the project's unit list. This is the one place a flat number appears,
+   and only the member's own choice: it is never shown on a page. Short lists are a select; long ones type-ahead. *@
+<fieldset class="hc-field-set">
+    <legend class="hc-label">Your unit</legend>
+    @if (Choices.Count == 0)
+    {
+        <p class="hc-hint">No units listed yet. Join now and add your unit later.</p>
+    }
+    else
+    {
+        <div class="hc-unit-row">
+            @if (_towers.Count > 1 || _towers[0] is not null)
+            {
+                <label class="hc-field">
+                    <span>Tower</span>
+                    <select value="@(_tower ?? "")" @onchange="PickTower">
+                        <option value="">Choose</option>
+                        @foreach (var t in _towers)
+                        {
+                            <option value="@(t ?? NoTower)">@(t is null ? "No tower" : TowerLabel(t))</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (_tower is not null)
+            {
+                <label class="hc-field">
+                    <span>Flat number</span>
+                    @if (_flats.Count <= SelectLimit)
+                    {
+                        <select value="@(Value?.UnitId.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")" @onchange="PickFlat">
+                            <option value="">Choose</option>
+                            @foreach (var u in _flats)
+                            {
+                                <option value="@u.UnitId">@u.FlatNo@(u.Mine ? " (yours)" : "")</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input type="text" inputmode="numeric" autocomplete="off" list="@_listId" placeholder="Type to search"
+                               value="@_typed" @oninput="TypeFlat" />
+                        <datalist id="@_listId">
+                            @foreach (var u in _flats)
+                            {
+                                <option value="@u.FlatNo"></option>
+                            }
+                        </datalist>
+                    }
+                </label>
+            }
+        </div>
+        <p class="hc-lock">
+            <span aria-hidden="true">🔒</span>
+            Never shown. Your page will read “@(Value is { } v ? HouseChat.Domain.Place.UnitLabel(v.Tower, v.Floor, v.Config) : "Tower C · floor 12 · 3 BHK")”.
+        </p>
+    }
+</fieldset>
+
+@code {
+    private const string NoTower = "__none";
+    private const int SelectLimit = 40;
+
+    [Parameter, EditorRequired] public IReadOnlyList<UnitChoice> Choices { get; set; } = [];
+    [Parameter] public UnitChoice? Value { get; set; }
+    [Parameter] public EventCallback<UnitChoice?> ValueChanged { get; set; }
+
+    private readonly string _listId = "flats-" + Guid.NewGuid().ToString("N")[..8];
+    private List<string?> _towers = [null];
+    private string? _tower;
+    private List<UnitChoice> _flats = [];
+    private string _typed = "";
+
+    protected override void OnParametersSet()
+    {
+        _towers = Choices.Select(c => c.Tower).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (_towers.Count == 0) _towers = [null];
+        // One tower (or none named): go straight to the flats.
+        if (_tower is null && _towers.Count == 1) SetTower(_towers[0] ?? NoTower);
+    }
+
+    private static string TowerLabel(string t) => t.StartsWith("tower", StringComparison.OrdinalIgnoreCase) || t.StartsWith("wing", StringComparison.OrdinalIgnoreCase) ? t : $"Tower {t}";
+
+    private void SetTower(string value)
+    {
+        _tower = value;
+        _flats = Choices.Where(c => (c.Tower ?? NoTower).Equals(value, StringComparison.OrdinalIgnoreCase)).ToList();
+        _typed = "";
+    }
+
+    private async Task PickTower(ChangeEventArgs e)
+    {
+        var value = e.Value as string;
+        if (string.IsNullOrEmpty(value)) { _tower = null; _flats = []; }
+        else SetTower(value);
+        await ValueChanged.InvokeAsync(null);
+    }
+
+    private async Task PickFlat(ChangeEventArgs e)
+    {
+        var id = long.TryParse(e.Value as string, out var v) ? v : 0;
+        await ValueChanged.InvokeAsync(_flats.FirstOrDefault(f => f.UnitId == id));
+    }
+
+    private async Task TypeFlat(ChangeEventArgs e)
+    {
+        _typed = (e.Value as string ?? "").Trim();
+        var match = _flats.FirstOrDefault(f => f.FlatNo.Equals(_typed, StringComparison.OrdinalIgnoreCase));
+        if (match != Value) await ValueChanged.InvokeAsync(match);
+    }
+}

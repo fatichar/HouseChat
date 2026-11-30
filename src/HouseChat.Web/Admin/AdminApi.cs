@@ -7,7 +7,7 @@ namespace HouseChat.Web.Admin;
 
 /// <summary>
 /// JSON API for moderators, for bulk work and scripts. Same sign-in cookie and Moderator policy as the console.
-///   POST /api/admin/import          seed-format JSON (localities, projects, phases, facts); existing rows are left alone
+///   POST /api/admin/import          seed-format JSON (localities, projects, phases, facts, unitList/unitGenerators); existing rows are left alone
 ///   GET  /api/admin/rera/{reraId}   what MahaRERA's public list says about a RERA number
 ///   POST /api/admin/projects/{reraId}/photos   one JPEG/PNG (form field "file") plus optional "caption"
 /// </summary>

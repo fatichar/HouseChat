@@ -1,0 +1,273 @@
+@implements IAsyncDisposable
+@inject IPlaceService Places
+@inject IMembershipService Members
+@inject IDiscussionService Discussion
+@inject IPlaceEvents Events
+@inject ServiceGate Calls
+@inject IJSRuntime JS
+
+@* A live chat (interactive island): the messages, then the composer for members, "Join to take part" for everyone else.
+   New, edited and deleted messages, reactions and votes arrive through IPlaceEvents while the chat is open. *@
+<div class="hc-room">
+    <div class="hc-chat-wrap">
+        <ChatView @ref="_view" Messages="_messages" Empty="@(_access.IsPublished ? Empty : "Discussion opens when the page is published.")" CanAct="_access.CanPost" VoteHint="@VoteHint" Deleted="_deleted"
+                  OnReply="Reply" OnEdit="Edit" OnDelete="Delete" OnToggle="Toggle" OnVote="Vote" />
+        @if (_unseen > 0)
+        {
+            <button type="button" class="hc-newpill" @onclick="JumpToNewest">
+                New messages@(_unseen > 1 ? $" · {_unseen}" : "") ↓
+            </button>
+        }
+    </div>
+    @if (_actionError is not null)
+    {
+        <p class="hc-error hc-room-error" role="alert">@_actionError <button type="button" class="hc-link-btn" @onclick="() => _actionError = null">Dismiss</button></p>
+    }
+    @if (_joined is not null)
+    {
+        <div class="hc-room-notice">
+            <JoinNotice Outcome="_joined" OnClose="() => _joined = null" />
+        </div>
+    }
+    @if (!_access.IsPublished)
+    {
+        <div class="hc-composer"><div class="hc-composer-box">Discussion opens when the page is published.</div></div>
+    }
+    else if (_access.CanPost)
+    {
+        <Composer PlaceId="PlaceId" ThreadKey="@ThreadKey" IsProject="IsProject"
+                  ReplyTo="_replyTo" OnCancelReply="() => _replyTo = null"
+                  EditTarget="_editing" OnCancelEdit="() => _editing = null"
+                  OnSent="Sent" OnEdited="Edited" />
+    }
+    else
+    {
+        <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="IsProject" OnJoined="Joined" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    /// <summary>The topic (project) or the home page's one discussion thread.</summary>
+    [Parameter, EditorRequired] public string ThreadKey { get; set; } = "";
+    [Parameter] public bool IsProject { get; set; }
+    [Parameter] public string Empty { get; set; } = "No messages yet. Start the conversation.";
+
+    private List<ChatMessage> _messages = [];
+    private readonly HashSet<long> _deleted = [];
+    private PlaceAccess _access = PlaceAccess.None;
+    private ChatView? _view;
+    private ChatMessage? _replyTo;
+    private ChatMessage? _editing;
+    private JoinOutcome? _joined;
+    private string? _actionError;
+    private int _unseen;
+    private bool _scrollToNewest;
+    private IDisposable? _subscription;
+    private DotNetObjectReference<ChatRoom>? _self;
+
+    private string VoteHint => _access.SignedIn ? "Join to vote" : "Sign in to vote";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Calls.RunAsync(async () =>
+        {
+            _access = await Members.GetAccessAsync(PlaceId);
+            // A private home page hides everyone's posts until it's published again.
+            _messages = _access.IsPublished ? [.. await Places.GetChatAsync(PlaceId, ThreadKey)] : [];
+            return true;
+        });
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Only once interactive (never while prerendering), so a prerender never leaves a subscription behind.
+            _subscription = Events.Subscribe(PlaceId, e => _ = InvokeAsync(() => OnPlaceEventAsync(e)));
+            _self = DotNetObjectReference.Create(this);
+            if (_view is not null) await TryJs("hcChat.watch", _view.Scroller, _self);
+        }
+        if (_scrollToNewest)
+        {
+            _scrollToNewest = false;
+            if (_view is not null) await TryJs("hcChat.toBottom", _view.Scroller);
+        }
+    }
+
+    /// <summary>Called from housechat.js when the reader scrolls back down to the newest message.</summary>
+    [JSInvokable]
+    public void ReachedBottom()
+    {
+        if (_unseen == 0) return;
+        _unseen = 0;
+        StateHasChanged();
+    }
+
+    private async Task OnPlaceEventAsync(PlaceEvent e)
+    {
+        try
+        {
+            var index = _messages.FindIndex(m => m.Id == e.PostId);
+            if (e.Kind == PlaceEventKind.PostDeleted)
+            {
+                if (index >= 0 && _deleted.Add(e.PostId)) StateHasChanged();
+                return;
+            }
+            var message = await Calls.RunAsync(() => Places.GetMessageAsync(PlaceId, e.PostId));
+            if (message is null)
+            {
+                if (index >= 0 && _deleted.Add(e.PostId)) StateHasChanged();
+                return;
+            }
+            // Look again: the composer may have added this message while the fetch was waiting its turn.
+            index = _messages.FindIndex(m => m.Id == e.PostId);
+            if (index >= 0)
+            {
+                _messages[index] = message;
+            }
+            else if (e.Kind == PlaceEventKind.PostAdded && message.ThreadKey == ThreadKey)
+            {
+                var atBottom = _view is null || await IsAtBottomAsync();
+                if (_messages.Any(m => m.Id == message.Id)) return;
+                _messages.Add(message);
+                if (atBottom || message.Mine) _scrollToNewest = true;
+                else _unseen++;
+            }
+            else
+            {
+                return;
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSException or TaskCanceledException)
+        {
+            // A live update that can't be shown is skipped; the next page load has it.
+        }
+    }
+
+    private async Task<bool> IsAtBottomAsync()
+    {
+        try { return await JS.InvokeAsync<bool>("hcChat.atBottom", _view!.Scroller); }
+        catch (JSException) { return true; }
+        catch (JSDisconnectedException) { return true; }
+    }
+
+    private async Task TryJs(string fn, params object?[] args)
+    {
+        try { await JS.InvokeVoidAsync(fn, args); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task JumpToNewest()
+    {
+        _unseen = 0;
+        if (_view is not null) await TryJs("hcChat.toBottom", _view.Scroller);
+    }
+
+    /// <summary>
+    /// Replies go one level deep: replying to a reply answers its top-level message, which is what the new reply will quote.
+    /// So the strip shows that message (from the chat, or from the reply's own quote when it is older than the window).
+    /// </summary>
+    private void Reply(ChatMessage m)
+    {
+        _editing = null;
+        _replyTo = m.ParentId is { } pid && _messages.Find(x => x.Id == pid) is { } parent && !parent.Deleted && !_deleted.Contains(pid)
+            ? parent
+            : m;
+    }
+
+    private void Edit(ChatMessage m)
+    {
+        _replyTo = null;
+        _editing = m;
+    }
+
+    private void Sent(ChatMessage m)
+    {
+        _replyTo = null;
+        _unseen = 0;
+        if (!_messages.Any(x => x.Id == m.Id)) _messages.Add(m);
+        _scrollToNewest = true;
+    }
+
+    private async Task Edited(long id)
+    {
+        _editing = null;
+        await Refresh(id);
+    }
+
+    private async Task Refresh(long id)
+    {
+        var fresh = await Calls.RunAsync(() => Places.GetMessageAsync(PlaceId, id));
+        var index = _messages.FindIndex(m => m.Id == id);
+        if (index < 0) return;
+        if (fresh is null) _deleted.Add(id);
+        else _messages[index] = fresh;
+    }
+
+    private async Task Delete(ChatMessage m)
+    {
+        _actionError = null;
+        var result = await Calls.RunAsync(() => Discussion.DeleteAsync(m.Id));
+        if (result.Ok)
+        {
+            _deleted.Add(m.Id);
+            if (_replyTo?.Id == m.Id) _replyTo = null;
+            if (_editing?.Id == m.Id) _editing = null;
+        }
+        else
+        {
+            _actionError = result.Error ?? "That didn't work. Try again.";
+        }
+    }
+
+    private async Task Toggle((ChatMessage Message, ReactionType Type) args)
+    {
+        _actionError = null;
+        var result = await Calls.RunAsync(() => Discussion.ToggleReactionAsync(args.Message.Id, args.Type));
+        if (!result.Ok || result.Value is not { } state)
+        {
+            _actionError = result.Error ?? "That didn't work. Try again.";
+            return;
+        }
+        var index = _messages.FindIndex(m => m.Id == args.Message.Id);
+        if (index < 0) return;
+        var current = _messages[index];
+        var mine = (current.MyReactions ?? []).Where(t => t != state.Type).ToList();
+        if (state.Active) mine.Add(state.Type);
+        _messages[index] = state.Type == ReactionType.Join
+            ? current with { Joined = state.Count, MyReactions = mine }
+            : current with { Helpful = state.Count, MyReactions = mine };
+    }
+
+    private async Task Vote((ChatMessage Message, IReadOnlyCollection<long> Options) args)
+    {
+        _actionError = null;
+        var result = await Calls.RunAsync(() => Discussion.VoteAsync(args.Message.Id, args.Options));
+        if (!result.Ok)
+        {
+            _actionError = result.Error ?? "That vote didn't count. Try again.";
+            return;
+        }
+        await Refresh(args.Message.Id);
+    }
+
+    private async Task Joined(JoinOutcome outcome)
+    {
+        _joined = outcome;
+        _access = await Calls.RunAsync(() => Members.GetAccessAsync(PlaceId));
+        // Your own messages and reactions now show as yours.
+        _messages = [.. await Calls.RunAsync(() => Places.GetChatAsync(PlaceId, ThreadKey))];
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        if (_view is not null) await TryJs("hcChat.unwatch", _view.Scroller);
+        _self?.Dispose();
+    }
+}

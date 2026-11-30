@@ -1,8 +1,262 @@
-@* Pinned to the bottom of a chat. Posting arrives with sign-in (M2); until then it says so instead of pretending to work. *@
+@inject IDiscussionService Discussion
+@inject ServiceGate Calls
+
+@* Pinned to the bottom of a chat. Text and up to 4 photos, a reply (quoted strip), editing your own message, a poll,
+   the tag on a home page and the group-deal switch in the Group deals topic. Enter sends on a desktop (housechat.js). *@
 <div class="hc-composer">
-    <div class="hc-composer-box">@Placeholder</div>
+    <div class="hc-composer-in">
+        @if (EditTarget is { } editing)
+        {
+            <div class="hc-composer-ctx">
+                <div class="hc-quote"><span class="hc-handle">Editing your message</span> @Snip(editing.Body)</div>
+                <button type="button" class="hc-icon-btn" aria-label="Cancel editing" @onclick="CancelEdit">✕</button>
+            </div>
+        }
+        else if (ReplyTo is { } reply)
+        {
+            // A reply to a reply attaches to (and quotes) the top-level message, so name and quote that one.
+            var (who, hue, text) = reply.ParentId is not null && reply.Quote is { } q
+                ? (q.AuthorHandle, q.AuthorHandle, q.Body)
+                : (reply.Author.DisplayName, reply.Author.Handle, Snip(reply.Body));
+            <div class="hc-composer-ctx">
+                <div class="hc-quote hc-hue-@Fmt.Hue(hue)"><span class="hc-handle">Replying to @who</span> @text</div>
+                <button type="button" class="hc-icon-btn" aria-label="Cancel reply" @onclick="OnCancelReply">✕</button>
+            </div>
+        }
+        else if (!_poll && (!IsProject || ThreadKey == "deals"))
+        {
+            <div class="hc-pills hc-pills-small" role="radiogroup" aria-label="Kind of post">
+                @if (!IsProject)
+                {
+                    @foreach (var (kind, label) in HomeKinds)
+                    {
+                        <button type="button" class="hc-pill @(kind == _kind ? "on" : "")" role="radio" aria-checked="@(kind == _kind ? "true" : "false")"
+                                @onclick="() => _kind = kind">@label</button>
+                    }
+                }
+                else
+                {
+                    <button type="button" class="hc-pill @(_deal ? "on" : "")" role="switch" aria-checked="@(_deal ? "true" : "false")"
+                            @onclick="() => _deal = !_deal">🤝 Group deal</button>
+                    @if (_deal) { <span class="hc-hint">Others can tap “I'm in”.</span> }
+                }
+            </div>
+        }
+
+        @if (_poll)
+        {
+            <div class="hc-poll-form">
+                <div class="hc-composer-ctx">
+                    <strong class="hc-label">New poll</strong>
+                    <button type="button" class="hc-icon-btn" aria-label="Cancel poll" @onclick="() => { _poll = false; _error = null; }">✕</button>
+                </div>
+                <input type="text" class="hc-input" placeholder="Ask a question" maxlength="300" aria-label="Question"
+                       @bind="_question" @bind:event="oninput" />
+                @for (var i = 0; i < _options.Count; i++)
+                {
+                    var index = i;
+                    <div class="hc-poll-form-opt">
+                        <input type="text" class="hc-input" placeholder="Option @(index + 1)" maxlength="120" aria-label="Option @(index + 1)"
+                               value="@_options[index]" @oninput="e => _options[index] = e.Value as string ?? string.Empty" />
+                        @if (_options.Count > 2)
+                        {
+                            <button type="button" class="hc-icon-btn" aria-label="Remove option @(index + 1)" @onclick="() => _options.RemoveAt(index)">✕</button>
+                        }
+                    </div>
+                }
+                <div class="hc-poll-form-foot">
+                    @if (_options.Count < 10)
+                    {
+                        <button type="button" class="hc-link-btn" @onclick="() => _options.Add(string.Empty)">+ Add an option</button>
+                    }
+                    <label class="hc-check"><input type="checkbox" @bind="_multiple" /> Several answers allowed</label>
+                </div>
+            </div>
+        }
+
+        <PhotoThumbs Photos="_photos" OnRemove="p => _photos.Remove(p)" />
+        @if (_error is not null)
+        {
+            <p class="hc-error" role="alert">@_error</p>
+        }
+
+        <div class="hc-composer-row">
+            @if (!_poll && EditTarget is null)
+            {
+                <label class="hc-icon-btn hc-attach @(_photos.Count >= MaxPhotos ? "is-off" : "")" title="Add photos" aria-label="Add photos">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="10" r="1.6" fill="currentColor" /><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+                    <InputFile class="hc-sr" multiple accept="image/jpeg,image/png" OnChange="PickPhotos" disabled="@(_photos.Count >= MaxPhotos)" />
+                </label>
+                @if (ReplyTo is null && AllowPolls)
+                {
+                    <button type="button" class="hc-icon-btn" title="Start a poll" aria-label="Start a poll" @onclick="StartPoll">
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+                    </button>
+                }
+            }
+            @if (!_poll)
+            {
+                <textarea class="hc-composer-text" rows="1" maxlength="2000" placeholder="@TextPlaceholder" aria-label="Message"
+                          data-enter-send disabled="@(!RendererInfo.IsInteractive)" @bind="_text" @bind:event="oninput"></textarea>
+            }
+            else
+            {
+                <span class="hc-grow"></span>
+            }
+            <button type="button" class="hc-send" data-send disabled="@(_busy || !CanSend || !RendererInfo.IsInteractive)" @onclick="Send" aria-label="@(EditTarget is null ? "Send" : "Save")">
+                @if (EditTarget is null)
+                {
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor" /></svg>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                }
+            </button>
+        </div>
+    </div>
 </div>
 
 @code {
-    [Parameter] public string Placeholder { get; set; } = "Sign in to post (coming soon)";
+    private const int MaxPhotos = 4;
+    private static readonly (PostKind Kind, string Label)[] HomeKinds =
+        [(PostKind.Comment, "Comment"), (PostKind.Question, "Question"), (PostKind.Update, "Update")];
+
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    /// <summary>The topic on a project page; ignored on a home page (one discussion).</summary>
+    [Parameter] public string? ThreadKey { get; set; }
+    [Parameter] public bool IsProject { get; set; }
+    [Parameter] public bool AllowPolls { get; set; } = true;
+    [Parameter] public ChatMessage? ReplyTo { get; set; }
+    [Parameter] public EventCallback OnCancelReply { get; set; }
+    [Parameter] public ChatMessage? EditTarget { get; set; }
+    [Parameter] public EventCallback OnCancelEdit { get; set; }
+    /// <summary>A new message, reply or poll was saved (the chat adds it straight away; the live event may follow).</summary>
+    [Parameter] public EventCallback<ChatMessage> OnSent { get; set; }
+    /// <summary>The message being edited was saved.</summary>
+    [Parameter] public EventCallback<long> OnEdited { get; set; }
+
+    private string _text = "";
+    private readonly List<PendingPhoto> _photos = [];
+    private PostKind _kind = PostKind.Comment;
+    private bool _deal;
+    private bool _poll;
+    private string _question = "";
+    private List<string> _options = ["", ""];
+    private bool _multiple;
+    private bool _busy;
+    private string? _error;
+    private long? _editingId;
+
+    private string TextPlaceholder => EditTarget is not null ? "Edit your message" : ReplyTo is not null ? "Write a reply" : "Message";
+
+    private bool CanSend => _poll
+        ? _question.Trim().Length > 0 && _options.Count(o => o.Trim().Length > 0) >= 2
+        : _text.Trim().Length > 0;
+
+    protected override void OnParametersSet()
+    {
+        // Entering edit mode fills the box with the message; leaving it clears the box.
+        if (EditTarget?.Id != _editingId)
+        {
+            _editingId = EditTarget?.Id;
+            _text = EditTarget?.Body ?? "";
+            _poll = false;
+            _error = null;
+            if (EditTarget is not null) _photos.Clear();
+        }
+    }
+
+    private static string Snip(string s) => s.Length > 90 ? s[..90] + "…" : s;
+
+    private void StartPoll()
+    {
+        _poll = true;
+        _error = null;
+        if (_question.Length == 0 && _text.Trim().Length > 0) _question = _text.Trim();
+    }
+
+    private async Task CancelEdit()
+    {
+        _text = "";
+        await OnCancelEdit.InvokeAsync();
+    }
+
+    private async Task PickPhotos(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        var room = MaxPhotos - _photos.Count;
+        if (room <= 0)
+        {
+            _error = $"Up to {MaxPhotos} photos per message.";
+            return;
+        }
+        var (photos, error) = await PhotoIntake.ReadAsync(PhotoIntake.Picked(e), room, MaxPhotos);
+        _photos.AddRange(photos);
+        _error = error;
+    }
+
+    private async Task Send()
+    {
+        if (_busy || !CanSend) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (EditTarget is { } editing)
+            {
+                var edited = await Calls.RunAsync(() => Discussion.EditAsync(editing.Id, _text));
+                if (!edited.Ok) { _error = edited.Error ?? "That didn't save. Try again."; return; }
+                _text = "";
+                await OnEdited.InvokeAsync(editing.Id);
+                return;
+            }
+
+            var sentText = _text;
+            WriteResult<ChatMessage> result;
+            if (_poll)
+            {
+                var options = _options.Select(o => o.Trim()).Where(o => o.Length > 0).ToList();
+                result = await Calls.RunAsync(() => Discussion.CreatePollAsync(new NewPoll(PlaceId, IsProject ? ThreadKey : null, _question, options, _multiple)));
+            }
+            else
+            {
+                var photos = _photos.Select(p => p.ToUpload()).ToList();
+                try
+                {
+                    result = ReplyTo is { } reply
+                        ? await Calls.RunAsync(() => Discussion.ReplyAsync(new NewReply(reply.ParentId ?? reply.Id, _text, photos)))
+                        : await Calls.RunAsync(() => Discussion.PostAsync(new NewPost(PlaceId, IsProject ? ThreadKey : null,
+                            IsProject ? (_deal ? PostKind.Deal : PostKind.Comment) : _kind, _text, photos)));
+                }
+                finally
+                {
+                    foreach (var p in photos) await p.Content.DisposeAsync();
+                }
+            }
+
+            if (!result.Ok || result.Value is null)
+            {
+                _error = result.Error ?? "That didn't send. Try again.";
+                return;
+            }
+            // Keep anything typed while the message was on its way (the box still showed the sent text in front of it).
+            _text = _text.StartsWith(sentText, StringComparison.Ordinal) ? _text[sentText.Length..].TrimStart() : "";
+            _photos.Clear();
+            _deal = false;
+            _kind = PostKind.Comment;
+            if (_poll)
+            {
+                _poll = false;
+                _question = "";
+                _options = ["", ""];
+                _multiple = false;
+            }
+            await OnSent.InvokeAsync(result.Value);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 }

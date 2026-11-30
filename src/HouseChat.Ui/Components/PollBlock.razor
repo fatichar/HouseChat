@@ -1,22 +1,31 @@
 @* A poll inside a chat message: radio buttons when one answer is allowed, checkboxes when several are.
-   Voting opens with sign-in, so the choices are shown disabled until then. *@
+   Members vote (and can change their vote); everyone else sees the choices disabled with a hint. Results show once you've voted. *@
 <fieldset class="hc-poll" aria-describedby="poll-meta-@Key">
     <legend class="hc-poll-legend">@(Poll.AllowMultiple ? "Pick any number" : "Pick one")</legend>
     @foreach (var o in Poll.Options)
     {
         var pct = Poll.TotalVotes is { } total && total > 0 && o.Votes is { } v ? (int)Math.Round(100.0 * v / total) : 0;
-        <label class="hc-poll-opt">
+        var chosen = _picked.Contains(o.Id);
+        var mine = Poll.MyVotes?.Contains(o.Id) == true;
+        <label class="hc-poll-opt @(mine ? "is-mine" : "")">
             @if (o.Votes is not null)
             {
                 <span class="hc-poll-bar" style="width: @pct%"></span>
             }
-            <input type="@(Poll.AllowMultiple ? "checkbox" : "radio")" name="poll-@Key" value="@o.Id" disabled />
+            <input type="@(Poll.AllowMultiple ? "checkbox" : "radio")" name="poll-@Key" value="@o.Id"
+                   checked="@chosen" disabled="@(!Live)" @onchange="() => Pick(o.Id)" />
             <span class="hc-poll-text">@o.Text</span>
-            @if (o.Votes is { } count)
+            @if (o.Votes is not null)
             {
                 <span class="hc-poll-count">@pct%</span>
             }
         </label>
+    }
+    @if (Live && Changed)
+    {
+        <button type="button" class="hc-btn hc-btn-small" disabled="@(_busy || _picked.Count == 0)" @onclick="Vote">
+            @(_busy ? "Voting…" : Poll.MyVotes is { Count: > 0 } ? "Change vote" : "Vote")
+        </button>
     }
     <p class="hc-poll-meta" id="poll-meta-@Key">@Status</p>
 </fieldset>
@@ -25,6 +34,47 @@
     [Parameter, EditorRequired] public PollView Poll { get; set; } = default!;
     /// <summary>The message id; keeps the radio group of one poll apart from another on the same page.</summary>
     [Parameter, EditorRequired] public long Key { get; set; }
+    /// <summary>True for a member in a live chat: the choices are enabled.</summary>
+    [Parameter] public bool CanVote { get; set; }
+    /// <summary>What to tell someone who can't vote (signed out, or not a member).</summary>
+    [Parameter] public string Hint { get; set; } = "Sign in to vote";
+    [Parameter] public EventCallback<IReadOnlyCollection<long>> OnVote { get; set; }
+
+    private HashSet<long> _picked = [];
+    private IReadOnlyList<long>? _seen;
+    private bool _busy;
+
+    private bool Live => CanVote && !Poll.Closed;
+    private bool Changed => !_picked.SetEquals(Poll.MyVotes ?? []);
+
+    protected override void OnParametersSet()
+    {
+        // A fresh copy of the poll (after voting, or a live update) resets the choice to what was recorded.
+        if (!ReferenceEquals(_seen, Poll.MyVotes))
+        {
+            _seen = Poll.MyVotes;
+            _picked = [.. Poll.MyVotes ?? []];
+        }
+    }
+
+    private void Pick(long id)
+    {
+        if (Poll.AllowMultiple)
+        {
+            if (!_picked.Remove(id)) _picked.Add(id);
+        }
+        else
+        {
+            _picked = [id];
+        }
+    }
+
+    private async Task Vote()
+    {
+        _busy = true;
+        try { await OnVote.InvokeAsync(_picked.ToList()); }
+        finally { _busy = false; }
+    }
 
     private string Status
     {
@@ -34,7 +84,8 @@
             if (Poll.TotalVotes is { } total) parts.Add(total == 1 ? "1 vote" : $"{total} votes");
             if (Poll.Closed) parts.Add("Closed");
             else if (Poll.ClosesAt is { } closes) parts.Add($"Closes {Fmt.Date(closes)}");
-            if (!Poll.Closed) parts.Add("Sign in to vote");
+            if (!Poll.Closed && !CanVote) parts.Add(Hint);
+            else if (Live && Poll.TotalVotes is null) parts.Add("Results show after you vote");
             return string.Join(" · ", parts);
         }
     }

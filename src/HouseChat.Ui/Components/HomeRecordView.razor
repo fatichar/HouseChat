@@ -1,0 +1,271 @@
+@inject IHomeService Homes
+@inject ServiceGate Calls
+
+@* The flat's personal record, for its owners only (interactive island): details (shown publicly once published),
+   private notes and private photos (never public). *@
+@if (_home is { } home)
+{
+    <section class="hc-home" aria-label="Your flat">
+        <div class="hc-home-sec">
+            <header>
+                <h2>Flat details</h2>
+                @if (!_editFacts)
+                {
+                    <button type="button" class="hc-link-btn" @onclick="StartFacts">Edit</button>
+                }
+            </header>
+            <p class="hc-hint">Shown publicly once published</p>
+            @if (_editFacts)
+            {
+                <div class="hc-form-grid">
+                    <label class="hc-field"><span>Configuration</span><input class="hc-input" maxlength="40" placeholder="3 BHK" @bind="_config" /></label>
+                    <label class="hc-field"><span>Carpet area</span><input class="hc-input" maxlength="40" placeholder="1,050 sq ft" @bind="_area" /></label>
+                    <label class="hc-field">
+                        <span>Facing</span>
+                        <select class="hc-input" @bind="_facing">
+                            <option value="">Not set</option>
+                            @foreach (var f in Facings)
+                            {
+                                <option value="@f">@f</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="hc-field"><span>Floor</span><input class="hc-input" type="number" min="0" max="200" @bind="_floor" /></label>
+                </div>
+                <div class="hc-row-btns">
+                    <button type="button" class="hc-btn hc-btn-small" disabled="@_busy" @onclick="SaveFacts">Save</button>
+                    <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" @onclick="() => _editFacts = false">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <dl class="hc-facts">
+                    <div><dt>Configuration</dt><dd>@(home.Facts.Config ?? "—")</dd></div>
+                    <div><dt>Carpet area</dt><dd>@(home.Facts.CarpetArea ?? "—")</dd></div>
+                    <div><dt>Facing</dt><dd>@(home.Facts.Facing ?? "—")</dd></div>
+                    <div><dt>Floor</dt><dd>@(home.Facts.Floor is { } fl ? (fl == 0 ? "Ground" : fl.ToString(System.Globalization.CultureInfo.InvariantCulture)) : "—")</dd></div>
+                </dl>
+            }
+        </div>
+
+        <div class="hc-home-sec">
+            <header><h2>Private notes</h2></header>
+            <p class="hc-hint"><span aria-hidden="true">🔒</span> Never public</p>
+            @if (home.Notes.Count > 0)
+            {
+                <ul class="hc-notes">
+                    @foreach (var n in home.Notes)
+                    {
+                        <li @key="n.Id">
+                            @if (_editNote == n.Id)
+                            {
+                                <textarea class="hc-input" rows="3" maxlength="2000" @bind="_noteEdit" @bind:event="oninput"></textarea>
+                                <div class="hc-row-btns">
+                                    <button type="button" class="hc-btn hc-btn-small" disabled="@(_busy || _noteEdit.Trim().Length == 0)" @onclick="() => SaveNote(n.Id)">Save</button>
+                                    <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" @onclick="() => _editNote = null">Cancel</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="hc-text">@n.Body</p>
+                                <div class="hc-meta">
+                                    <span>@(n.Mine ? "You" : n.AuthorName)</span>
+                                    <span>@Fmt.Date(n.CreatedAt)@(n.Edited ? " · edited" : "")</span>
+                                    @if (n.Mine)
+                                    {
+                                        <button type="button" class="hc-link-btn" @onclick="() => { _editNote = n.Id; _noteEdit = n.Body; }">Edit</button>
+                                        @if (_confirmNote == n.Id)
+                                        {
+                                            <button type="button" class="hc-link-btn hc-danger" @onclick="() => DeleteNote(n.Id)">Delete it</button>
+                                            <button type="button" class="hc-link-btn" @onclick="() => _confirmNote = null">Keep</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="hc-link-btn" @onclick="() => _confirmNote = n.Id">Delete</button>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <textarea class="hc-input" rows="2" maxlength="2000" placeholder="Add a note: payment dates, snags, contacts" aria-label="New note" disabled="@(!RendererInfo.IsInteractive)"
+                      @bind="_note" @bind:event="oninput"></textarea>
+            <div class="hc-row-btns">
+                <button type="button" class="hc-btn hc-btn-small" disabled="@(_busy || _note.Trim().Length == 0)" @onclick="AddNote">Add note</button>
+            </div>
+        </div>
+
+        <div class="hc-home-sec">
+            <header>
+                <h2>Private photos</h2>
+                @if (home.Photos.Count < 30)
+                {
+                    <label class="hc-link-btn">
+                        Add photos
+                        <InputFile class="hc-sr" multiple accept="image/jpeg,image/png" OnChange="AddPhotos" />
+                    </label>
+                }
+            </header>
+            <p class="hc-hint"><span aria-hidden="true">🔒</span> Never public · 5 MB each</p>
+            @if (home.Photos.Count > 0)
+            {
+                <ul class="hc-home-photos">
+                    @foreach (var photo in home.Photos)
+                    {
+                        <li @key="photo.Id">
+                            <a href="@photo.Url" target="_blank" rel="noopener"><img src="@photo.Url" alt="@(photo.Caption.Length > 0 ? photo.Caption : "Private photo")" loading="lazy" /></a>
+                            @if (_confirmPhoto == photo.Id)
+                            {
+                                <span class="hc-photo-confirm">
+                                    <button type="button" class="hc-btn hc-btn-small hc-btn-danger" @onclick="() => DeletePhoto(photo.Id)">Delete</button>
+                                    <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" @onclick="() => _confirmPhoto = null">Keep</button>
+                                </span>
+                            }
+                            else if (photo.Mine)
+                            {
+                                <button type="button" class="hc-thumb-x" aria-label="Delete photo" @onclick="() => _confirmPhoto = photo.Id">✕</button>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            @if (_uploading)
+            {
+                <p class="hc-hint">Uploading…</p>
+            }
+        </div>
+        @if (_error is not null)
+        {
+            <p class="hc-error" role="alert">@_error</p>
+        }
+        @if (_saved is not null)
+        {
+            <p class="hc-ok" role="status">@_saved</p>
+        }
+    </section>
+}
+
+@code {
+    private static readonly string[] Facings = ["East", "West", "North", "South", "North-east", "North-west", "South-east", "South-west"];
+
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+
+    private HomeRecord? _home;
+    private bool _busy;
+    private bool _uploading;
+    private string? _error;
+    private string? _saved;
+
+    private bool _editFacts;
+    private string? _config;
+    private string? _area;
+    private string? _facing;
+    private int? _floor;
+
+    private string _note = "";
+    private long? _editNote;
+    private string _noteEdit = "";
+    private long? _confirmNote;
+    private long? _confirmPhoto;
+
+    protected override Task OnInitializedAsync() => Reload();
+
+    private async Task Reload() => _home = await Calls.RunAsync(() => Homes.GetAsync(PlaceId));
+
+    private void StartFacts()
+    {
+        if (_home is null) return;
+        _config = _home.Facts.Config;
+        _area = _home.Facts.CarpetArea;
+        _facing = _home.Facts.Facing;
+        _floor = _home.Facts.Floor;
+        _editFacts = true;
+        _saved = null;
+    }
+
+    private async Task<bool> Do(Func<Task<WriteResult>> call, string? done = null)
+    {
+        _busy = true;
+        _error = null;
+        _saved = null;
+        try
+        {
+            var result = await Calls.RunAsync(call);
+            if (!result.Ok)
+            {
+                _error = result.Error ?? "That didn't work. Try again.";
+                return false;
+            }
+            await Reload();
+            _saved = done;
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveFacts()
+    {
+        if (await Do(() => Homes.SetFactsAsync(PlaceId, new HomeFacts(_config, _area, _facing, _floor)), "Flat details saved."))
+            _editFacts = false;
+    }
+
+    private async Task AddNote()
+    {
+        var body = _note;
+        if (await Do(async () => (await Homes.AddNoteAsync(PlaceId, body)) is { Ok: false } r ? new WriteResult(r.Status, r.Error) : WriteResults.Ok))
+            _note = "";
+    }
+
+    private async Task SaveNote(long id)
+    {
+        if (await Do(() => Homes.EditNoteAsync(id, _noteEdit))) _editNote = null;
+    }
+
+    private async Task DeleteNote(long id)
+    {
+        _confirmNote = null;
+        await Do(() => Homes.DeleteNoteAsync(id));
+    }
+
+    private async Task DeletePhoto(long id)
+    {
+        _confirmPhoto = null;
+        await Do(() => Homes.DeletePhotoAsync(id));
+    }
+
+    private async Task AddPhotos(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        _saved = null;
+        _uploading = true;
+        try
+        {
+            var room = 30 - (_home?.Photos.Count ?? 0);
+            var (photos, error) = await PhotoIntake.ReadAsync(PhotoIntake.Picked(e), room, 30);
+            foreach (var photo in photos)
+            {
+                var upload = photo.ToUpload();
+                await using (upload.Content)
+                {
+                    var result = await Calls.RunAsync(() => Homes.AddPhotoAsync(PlaceId, upload));
+                    if (!result.Ok)
+                    {
+                        error = result.Error ?? "A photo didn't upload. Try again.";
+                        break;
+                    }
+                }
+            }
+            _error = error;
+            await Reload();
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+}

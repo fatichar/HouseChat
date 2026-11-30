@@ -6,10 +6,14 @@ using Microsoft.EntityFrameworkCore;
 namespace HouseChat.Web.Services;
 
 /// <summary>Builder pages: the builder's projects and a summary of their record (ratings, delays).</summary>
-public sealed class BuilderService(HouseChatDb db) : IBuilderService
+public sealed class BuilderService(HouseChatDb db, ICurrentUser? me = null) : IBuilderService
 {
+    /// <summary>Whose private home pages the counts may include: the signed-in member, read at the start of the call.</summary>
+    private long? Viewer { get; set; }
+
     public async Task<BuilderLookup> FindAsync(string slug, CancellationToken ct = default)
     {
+        Viewer = me is null ? null : await me.GetUserIdAsync();
         var builder = await db.Builders.AsNoTracking().SingleOrDefaultAsync(b => b.Slug == slug, ct);
         if (builder is null) return BuilderLookup.Missing;
         if (builder.MergedIntoId is not null)
@@ -28,7 +32,7 @@ public sealed class BuilderService(HouseChatDb db) : IBuilderService
 
         var projects = await db.ProjectBuilders.AsNoTracking()
             .Where(x => x.BuilderId == builder.Id)
-            .Join(db.Places.Where(p => p.MergedIntoId == null), x => x.PlaceId, p => p.Id, (x, p) => new { Link = x, Place = p })
+            .Join(db.Places.VisibleTo(db, Viewer).Where(p => p.MergedIntoId == null), x => x.PlaceId, p => p.Id, (x, p) => new { Link = x, Place = p })
             .Select(r => new
             {
                 r.Place.Id,
@@ -45,7 +49,7 @@ public sealed class BuilderService(HouseChatDb db) : IBuilderService
                     .Select(f => f.Value).FirstOrDefault(),
                 Photo = r.Place.Photos.OrderBy(x => x.Sort).Select(x => x.Url).FirstOrDefault(),
                 // Posts on the project and on its flats.
-                PostCount = db.Posts.Count(x => x.DeletedAt == null && (x.PlaceId == r.Place.Id || db.Places.Any(u => u.Id == x.PlaceId && u.ParentId == r.Place.Id))),
+                PostCount = db.Posts.Count(x => x.DeletedAt == null && (x.PlaceId == r.Place.Id || db.Places.VisibleTo(db, Viewer).Any(u => u.Id == x.PlaceId && u.ParentId == r.Place.Id))),
                 Rating = db.Posts.Where(x => x.PlaceId == r.Place.Id && x.Kind == PostKind.Review && x.ParentId == null && x.DeletedAt == null).Average(x => (double?)x.Rating),
                 Reviews = db.Posts.Count(x => x.PlaceId == r.Place.Id && x.Kind == PostKind.Review && x.ParentId == null && x.DeletedAt == null),
             })

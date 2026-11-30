@@ -1,0 +1,158 @@
+@page "/admin/projects/{Id:long}/units"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<PageTitle>Units · @_name · Console · HouseChat</PageTitle>
+
+@if (_loading)
+{
+    <p class="hc-muted">Loading…</p>
+}
+else if (_notFound)
+{
+    <p>No project with that id. <a href="/admin">Back to projects</a></p>
+}
+else
+{
+    <div class="hc-admin-head">
+        <h1>Units · @_name</h1>
+        <a href="/admin/projects/@Id">‹ Back to project</a>
+    </div>
+    <p class="hc-muted hc-small">
+        The flats buyers pick from when they join. Flat numbers are shown here for moderators only; members see
+        "Tower C · floor 12 · 3 BHK". You can also load flats with the JSON import (<code>unitList</code> and <code>unitGenerators</code> on a project).
+    </p>
+
+    <section class="hc-admin-card">
+        <h2>Add a tower's flats</h2>
+        <div class="hc-admin-grid">
+            <label>Tower
+                <input @bind="_form.Tower" @bind:event="oninput" placeholder="C (leave empty if there are no towers)" />
+            </label>
+            <label>Floors from
+                <input type="number" min="0" max="200" @bind="_form.FloorFrom" @bind:event="oninput" />
+            </label>
+            <label>to
+                <input type="number" min="0" max="200" @bind="_form.FloorTo" @bind:event="oninput" />
+            </label>
+            <label>Flats per floor
+                <input type="number" min="1" max="99" @bind="_form.FlatsPerFloor" @bind:event="oninput" />
+            </label>
+            <label>Numbering pattern
+                <input @bind="_form.Pattern" @bind:event="oninput" placeholder="{floor}{nn}" />
+            </label>
+            <label>Configuration (optional)
+                <input @bind="_form.Config" placeholder="3 BHK" />
+            </label>
+        </div>
+        <p class="hc-muted hc-small">
+            <code>{floor}</code> is the floor, <code>{nn}</code> the flat's position on it (01, 02…). With the default <code>{floor}{nn}</code>, floor 12 gives 1201, 1202…
+            Flats already listed are skipped, so running this twice is safe.
+        </p>
+        @if (Preview.Count > 0)
+        {
+            <p class="hc-small">Starts: @string.Join(", ", Preview)…</p>
+        }
+        <button type="button" class="hc-admin-primary" @onclick="GenerateAsync" disabled="@_busy">Add flats</button>
+        @if (_result is not null)
+        {
+            if (_result.Ok) { <p class="hc-admin-ok" role="status">Added @_result.Added, skipped @_result.Skipped already listed.</p> }
+            else { <p class="hc-admin-error" role="alert">@_result.Error</p> }
+        }
+    </section>
+
+    @if (_towers.Count == 0)
+    {
+        <p class="hc-muted">No flats listed yet. Buyers can still join; they add their flat later.</p>
+    }
+    @foreach (var t in _towers)
+    {
+        <section class="hc-admin-card">
+            <h2>@(t.Tower.Length == 0 ? "No tower" : $"Tower {t.Tower}") <span class="hc-muted hc-small">@t.Units.Count flats</span></h2>
+            <table class="hc-admin-table">
+                <thead><tr><th>Flat</th><th>Floor</th><th>Config</th><th>Claims</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var u in t.Units)
+                    {
+                        <tr>
+                            <td>@u.Flat</td>
+                            <td>@(u.Floor?.ToString() ?? "—")</td>
+                            <td>@(u.Config ?? "—")</td>
+                            <td>
+                                @u.Claims@(u.HasHomePage ? " · home page" : "")
+                                @if (u.Accepted is { Count: > 0 })
+                                {
+                                    <div class="hc-small">Owners: @string.Join(", ", u.Accepted.Select(c => c.Name))</div>
+                                }
+                                @foreach (var p in u.Pending ?? [])
+                                {
+                                    <div class="hc-small">
+                                        Pending: @p.Name
+                                        <button type="button" class="hc-admin-primary" @onclick="() => DecideAsync(u.Id, p.UserId, true)">Accept</button>
+                                        <button type="button" class="hc-admin-x" @onclick="() => DecideAsync(u.Id, p.UserId, false)" aria-label="Decline @p.Name">Decline</button>
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                @if (u.Claims == 0 && u.Pending is not { Count: > 0 })
+                                {
+                                    <button type="button" class="hc-admin-x" @onclick="() => DeleteAsync(u.Id)" aria-label="Delete flat @u.Flat">✕</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+    @if (_error is not null) { <p class="hc-admin-error" role="alert">@_error</p> }
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private readonly UnitGeneratorForm _form = new();
+    private List<TowerUnits> _towers = [];
+    private UnitsResult? _result;
+    private string _name = "";
+    private string? _error;
+    private bool _loading = true, _notFound, _busy;
+
+    private IReadOnlyList<string> Preview => AdminService.PreviewUnits(_form);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        var project = await Admin.GetProjectAsync(Id);
+        if (project is null) { _notFound = true; _loading = false; return; }
+        _name = project.Name;
+        _towers = await Admin.ListUnitsAsync(Id);
+        _loading = false;
+    }
+
+    private async Task GenerateAsync()
+    {
+        _busy = true;
+        try
+        {
+            _result = await Admin.GenerateUnitsAsync(Id, _form);
+            _towers = await Admin.ListUnitsAsync(Id);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DecideAsync(long unitId, long userId, bool accept)
+    {
+        _error = await Admin.DecideClaimAsync(unitId, userId, accept);
+        _towers = await Admin.ListUnitsAsync(Id);
+    }
+
+    private async Task DeleteAsync(long unitId)
+    {
+        _error = await Admin.DeleteUnitAsync(unitId);
+        _towers = await Admin.ListUnitsAsync(Id);
+    }
+}

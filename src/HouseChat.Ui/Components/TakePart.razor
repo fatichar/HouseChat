@@ -1,0 +1,35 @@
+@inject IMembershipService Members
+@inject ServiceGate Calls
+
+@* Under a project's topic list (interactive island): "Sign in to take part" or "Join to take part" until you belong. *@
+@if (_joined is not null)
+{
+    <div class="hc-room-notice">
+        <JoinNotice Outcome="_joined" OnClose="() => _joined = null" />
+    </div>
+}
+@if (_loaded && !_access.CanPost && _access.IsPublished)
+{
+    <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="IsProject" OnJoined="Joined" />
+}
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    [Parameter] public bool IsProject { get; set; }
+
+    private PlaceAccess _access = PlaceAccess.None;
+    private JoinOutcome? _joined;
+    private bool _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _access = await Calls.RunAsync(() => Members.GetAccessAsync(PlaceId));
+        _loaded = true;
+    }
+
+    private async Task Joined(JoinOutcome outcome)
+    {
+        _joined = outcome;
+        _access = await Calls.RunAsync(() => Members.GetAccessAsync(PlaceId));
+    }
+}

@@ -26,7 +26,7 @@
     }
     @if (_result is not null)
     {
-        <p class="hc-admin-ok">Imported: @_result.Places new places, @_result.Facts facts, @_result.Photos photos.</p>
+        <p class="hc-admin-ok">Imported: @_result.Places new places, @_result.Facts facts, @_result.Photos photos, @_result.Units new unit-list flats@(_unitsInFile > _result.Units ? $" ({_unitsInFile - _result.Units} already listed or repeated)" : "").</p>
     }
     @if (_error is not null) { <p class="hc-admin-error">@_error</p> }
 </section>
@@ -36,6 +36,7 @@
     private string? _fileName, _error;
     private SeedResult? _result;
     private bool _busy;
+    private int _unitsInFile;
 
     private async Task LoadAsync(InputFileChangeEventArgs e)
     {
@@ -59,6 +60,7 @@
         _busy = true;
         try
         {
+            _unitsInFile = _file!.Projects.Sum(p => p.UnitList.Count + p.UnitGenerators.Sum(g => g.Validate() is null ? g.Generate().Count : 0));
             _result = await Admin.ImportAsync(_file!);
             _file = null;
         }

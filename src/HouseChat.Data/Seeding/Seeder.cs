@@ -48,7 +48,17 @@ public sealed class SeedProject
     /// <summary>Position in the home page's featured carousel, if featured.</summary>
     public int? Featured { get; init; }
     public List<SeedUnit> Units { get; init; } = [];
+    /// <summary>
+    /// The project's unit list: flats buyers can claim when they join (section 3.4). Not the same as <see cref="Units"/>,
+    /// which are sample home pages. Flat numbers here are moderator-only data; existing flats are skipped.
+    /// </summary>
+    public List<SeedUnitListing> UnitList { get; init; } = [];
+    /// <summary>Per-tower generators (floors, flats per floor, pattern) that add to the same unit list.</summary>
+    public List<UnitGenerator> UnitGenerators { get; init; } = [];
 }
+
+/// <summary>One flat on a project's unit list. Floor is read from the flat number when omitted.</summary>
+public sealed record SeedUnitListing(string? Tower, string Flat, int? Floor = null, string? Config = null);
 
 public sealed record SeedPhoto(string Url, string Caption = "");
 
@@ -107,7 +117,8 @@ public sealed class SeedPollOption
     public List<string> Voters { get; init; } = [];
 }
 
-public sealed record SeedResult(int Places, int Facts, int Posts, int Photos = 0);
+/// <summary>What an import created. Units is the number of flats newly added to unit lists (already-listed flats are skipped).</summary>
+public sealed record SeedResult(int Places, int Facts, int Posts, int Photos = 0, int Units = 0);
 
 /// <summary>Applies seed files. Safe to run on every start: existing rows are left alone.</summary>
 public static class Seeder
@@ -134,7 +145,7 @@ public static class Seeder
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(seed);
-        int newPlaces = 0, newFacts = 0, newPosts = 0, newPhotos = 0;
+        int newPlaces = 0, newFacts = 0, newPosts = 0, newPhotos = 0, newUnits = 0;
 
         var localities = new Dictionary<string, Locality>(StringComparer.OrdinalIgnoreCase);
         foreach (var l in seed.Localities)
@@ -207,6 +218,13 @@ public static class Seeder
                 places[$"{p.Key}/{u.Key}"] = unit;
             }
             await db.SaveChangesAsync(ct);
+
+            var listed = p.UnitList.Select(x => new UnitInput(x.Tower, x.Flat, x.Floor, x.Config))
+                .Concat(p.UnitGenerators.SelectMany(g => g.Validate() is { } bad
+                    ? throw new InvalidDataException($"Project '{p.Key}' unit generator for tower '{g.Tower}': {bad}")
+                    : g.Generate()))
+                .ToList();
+            if (listed.Count > 0) newUnits += (await UnitListing.AddAsync(db, project.Id, listed, ct)).Added;
         }
 
         Place PlaceFor(string key) => places.TryGetValue(key, out var x) ? x : throw new InvalidDataException($"Unknown place '{key}'.");
@@ -270,7 +288,7 @@ public static class Seeder
             await db.SaveChangesAsync(ct);
         }
 
-        return new SeedResult(newPlaces, newFacts, newPosts, newPhotos);
+        return new SeedResult(newPlaces, newFacts, newPosts, newPhotos, newUnits);
 
         Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId)
         {

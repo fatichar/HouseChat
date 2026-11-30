@@ -1,0 +1,83 @@
+@inject IPlaceService Places
+@inject IHomeService Homes
+@inject ServiceGate Calls
+
+@* Shown after joining or adding a unit. With a flat: its private home page and how to publish it; otherwise a short confirmation. *@
+@if (Outcome.Result is { ClaimPending: true })
+{
+    <section class="hc-notice" aria-live="polite">
+        <button type="button" class="hc-notice-x" aria-label="Dismiss" @onclick="OnClose">✕</button>
+        <h2>Waiting for an owner</h2>
+        @if (Outcome.HomeTitle is { } waiting)
+        {
+            <p class="hc-notice-title">@waiting</p>
+        }
+        <p>This flat already has an owner on HouseChat. Your claim is waiting for them to accept it.</p>
+        <p class="hc-hint">Until then you see only what everyone sees. You can withdraw the claim from your profile.</p>
+    </section>
+}
+else if (Outcome.Result is { ClaimedUnit: true, HomeSlug: { } slug } r)
+{
+    <section class="hc-notice" aria-live="polite">
+        <button type="button" class="hc-notice-x" aria-label="Dismiss" @onclick="OnClose">✕</button>
+        <h2>Your home has its own page</h2>
+        @if (Outcome.HomeTitle is { } title)
+        {
+            <p class="hc-notice-title">@title</p>
+        }
+        @if (_published || r.HomePagePublished)
+        {
+            <p class="hc-lock"><span aria-hidden="true">🔒</span> It's published, so anyone can read it. Your notes and photos on it stay private.</p>
+        }
+        else
+        {
+            <p class="hc-lock"><span aria-hidden="true">🔒</span> It's private. Only you and other owners of this flat can see it. Use it to keep your flat's details, notes and photos.</p>
+        }
+        <div class="hc-notice-actions">
+            <a class="hc-btn" href="@Fmt.PlaceUrl(slug)">Open your home page</a>
+            @if (!_published && !r.HomePagePublished)
+            {
+                <button type="button" class="hc-btn hc-btn-quiet" disabled="@_busy" @onclick="Publish">@(_busy ? "Publishing…" : "Publish now")</button>
+            }
+        </div>
+        @if (_error is not null)
+        {
+            <p class="hc-error" role="alert">@_error</p>
+        }
+        @if (!_published && !r.HomePagePublished)
+        {
+            <p class="hc-hint">You can publish it later from the page or your profile.</p>
+        }
+    </section>
+}
+else
+{
+    <section class="hc-notice hc-notice-small" aria-live="polite">
+        <button type="button" class="hc-notice-x" aria-label="Dismiss" @onclick="OnClose">✕</button>
+        <p>You joined as @Fmt.Role(Outcome.Result.Role).ToLowerInvariant().</p>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public JoinOutcome Outcome { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool _busy;
+    private bool _published;
+    private string? _error;
+
+    private async Task Publish()
+    {
+        if (Outcome.Result.HomeSlug is not { } slug) return;
+        _busy = true;
+        _error = null;
+        var result = await Calls.RunAsync(async () =>
+        {
+            var lookup = await Places.FindAsync(slug);
+            return lookup.Place is { } home ? await Homes.PublishAsync(home.Id) : new WriteResult(WriteStatus.NotFound, "That page couldn't be found.");
+        });
+        _busy = false;
+        if (result.Ok) _published = true;
+        else _error = result.Error ?? "That didn't work. Try again.";
+    }
+}

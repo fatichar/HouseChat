@@ -32,6 +32,9 @@ public interface IPlaceService
     /// <summary>The latest messages of one thread in time order (oldest first), replies included with a quote.</summary>
     Task<IReadOnlyList<ChatMessage>> GetChatAsync(long placeId, string threadKey, CancellationToken ct = default);
 
+    /// <summary>One message as the chat shows it (null if it is deleted, not on that page, or the page isn't visible to the viewer). Used to render live updates.</summary>
+    Task<ChatMessage?> GetMessageAsync(long placeId, long postId, CancellationToken ct = default);
+
     Task<IReadOnlyList<UnitSummary>> GetUnitsAsync(long projectId, CancellationToken ct = default);
 
     Task<PeopleSummary> GetPeopleAsync(long placeId, CancellationToken ct = default);

@@ -241,3 +241,76 @@ public class Merge
     public string SummaryJson { get; set; } = "{}";
     public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// One flat on the project's unit list, filled in by moderators. Buyers pick their flat from it when joining; the first
+/// claim creates the flat's private home page (<see cref="HomePlaceId"/>). The flat number is never shown to members.
+/// </summary>
+public class ProjectUnit
+{
+    public long Id { get; set; }
+    public long ProjectId { get; set; }
+    public string? Tower { get; set; }
+    /// <summary>
+    /// The flat number. Moderators see it in the console only. Never render it to members, never return it
+    /// from a read model or API, never put it in a URL.
+    /// </summary>
+    public required string UnitNoPrivate { get; set; }
+    public int? Floor { get; set; }
+    public string? Config { get; set; }
+    /// <summary>CanonicalKeys.Unit(project, tower, flat), held UNIQUE so a flat is listed once.</summary>
+    public required string CanonicalKey { get; set; }
+    /// <summary>The flat's home page, set on the first claim.</summary>
+    public long? HomePlaceId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>A unit for a saved project; floor is read from the flat number when not given.</summary>
+    public static ProjectUnit New(long projectId, string? tower, string unitNo, int? floor = null, string? config = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(unitNo);
+        var normalised = Identity.Normalize.Unit(unitNo, tower);
+        return new ProjectUnit
+        {
+            ProjectId = projectId,
+            Tower = string.IsNullOrWhiteSpace(tower) ? null : tower.Trim(),
+            UnitNoPrivate = unitNo.Trim(),
+            Floor = floor ?? Place.GuessFloor(normalised),
+            Config = string.IsNullOrWhiteSpace(config) ? null : config.Trim(),
+            CanonicalKey = Identity.CanonicalKeys.Unit(projectId, tower, unitNo),
+        };
+    }
+}
+
+/// <summary>Someone who says this is their flat. Several people may claim one flat (co-owners). Never public.</summary>
+public class UnitClaim
+{
+    public long UnitId { get; set; }
+    public long UserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public ClaimStatus Status { get; set; } = ClaimStatus.Accepted;
+    /// <summary>The claimant who accepted or declined it. Null while pending, when accepted at once (first claim), or when a moderator decided.</summary>
+    public long? DecidedById { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+}
+
+/// <summary>A private note on a home page. Only claimants ever see it, even after the page is published.</summary>
+public class HomeNote
+{
+    public long Id { get; set; }
+    public long PlaceId { get; set; }
+    public long UserId { get; set; }
+    public required string Body { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? EditedAt { get; set; }
+}
+
+/// <summary>A private photo of a home. Only claimants ever see it, even after the page is published.</summary>
+public class HomePhoto
+{
+    public long Id { get; set; }
+    public long PlaceId { get; set; }
+    public required string Url { get; set; }
+    public string Caption { get; set; } = "";
+    public long? AddedById { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

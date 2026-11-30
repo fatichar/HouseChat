@@ -126,7 +126,8 @@ public sealed record PlaceDetail(
     IReadOnlyList<OfficialKind> Officials,
     IReadOnlyList<PhotoView>? Photos = null,
     IReadOnlyList<BuilderRef>? Builders = null,
-    IReadOnlyList<RegistrationView>? Registrations = null);
+    IReadOnlyList<RegistrationView>? Registrations = null,
+    bool IsPublished = true);
 
 /// <summary>A project's MahaRERA registration (one per phase for big societies).</summary>
 public sealed record RegistrationView(string ReraId, string? RegisteredName, string? Promoter, string? SourceUrl);
@@ -161,7 +162,13 @@ public sealed record PostView(
     IReadOnlyList<PostView> Replies,
     IReadOnlyList<PhotoView>? Photos = null);
 
-/// <summary>One message in a chat-style topic. Replies are messages too, quoting what they answer.</summary>
+/// <summary>
+/// One message in a chat-style topic. Replies are messages too, quoting what they answer; <see cref="ParentId"/> is the
+/// top-level message a reply answers (reply to <c>ParentId ?? Id</c>). <see cref="Mine"/> and <see cref="MyReactions"/>
+/// describe the signed-in viewer, to show edit/delete and highlighted reaction buttons. <see cref="ThreadKey"/> is the topic the
+/// message is in, so a live chat can tell whether an event on its page belongs to it. A <see cref="Deleted"/> message is a
+/// placeholder ("Message deleted") that keeps its place and author; its body, photos, poll, quote and reactions are left out.
+/// </summary>
 public sealed record ChatMessage(
     long Id,
     PostKind Kind,
@@ -174,10 +181,16 @@ public sealed record ChatMessage(
     int Joined,
     PostSnippet? Quote,
     IReadOnlyList<PhotoView>? Photos = null,
-    PollView? Poll = null);
+    PollView? Poll = null,
+    long? ParentId = null,
+    bool Mine = false,
+    IReadOnlyList<ReactionType>? MyReactions = null,
+    string? ThreadKey = null,
+    bool Deleted = false);
 
 /// <summary>
-/// A poll in a chat message. Tallies are null when the poll hides them (before voting, unless the poll shows them).
+/// A poll in a chat message. Tallies are null when the poll hides them (before the viewer has voted, unless the poll shows them).
+/// <see cref="MyVotes"/> lists the option ids the signed-in viewer chose (empty when they haven't voted).
 /// The UI draws radio buttons when <see cref="AllowMultiple"/> is false, checkboxes when it is true.
 /// </summary>
 public sealed record PollView(
@@ -185,7 +198,8 @@ public sealed record PollView(
     DateTimeOffset? ClosesAt,
     bool Closed,
     IReadOnlyList<PollOptionView> Options,
-    int? TotalVotes);
+    int? TotalVotes,
+    IReadOnlyList<long>? MyVotes = null);
 
 public sealed record PollOptionView(long Id, string Text, int? Votes);
 

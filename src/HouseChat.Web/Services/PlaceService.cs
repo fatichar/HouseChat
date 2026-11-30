@@ -5,14 +5,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HouseChat.Web.Services;
 
-public sealed class PlaceService(HouseChatDb db) : IPlaceService
+public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPlaceService
 {
     public const int PostLimit = 50;
     public const int ChatLimit = 100;
 
+    /// <summary>Whose private home pages may be opened: the signed-in member, read at the start of every public call.</summary>
+    private long? Viewer { get; set; }
+
+    private async Task LoadViewerAsync() => Viewer = me is null ? null : await me.GetUserIdAsync();
+
+    /// <summary>Places a reader may see; a private home page is "not found" to everyone else.</summary>
+    private IQueryable<Place> Visible => db.Places.VisibleTo(db, Viewer);
+
+    private Task<bool> IsVisibleAsync(long placeId, CancellationToken ct) => Visible.AnyAsync(p => p.Id == placeId, ct);
+
     public async Task<PlaceLookup> FindAsync(string slug, CancellationToken ct = default)
     {
-        var place = await db.Places.AsNoTracking()
+        await LoadViewerAsync();
+        var place = await Visible.AsNoTracking()
             .Include(p => p.Locality)
             .Include(p => p.Parent)
             .Include(p => p.Facts)
@@ -39,7 +50,7 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
         var reviewCount = await reviews.CountAsync(ct);
         var members = await db.Memberships.CountAsync(m => m.PlaceId == place.Id, ct);
         var units = place.Kind == PlaceKind.Project
-            ? await db.Places.CountAsync(p => p.ParentId == place.Id && p.MergedIntoId == null, ct)
+            ? await Visible.CountAsync(p => p.ParentId == place.Id && p.MergedIntoId == null, ct)
             : 0;
         var officials = await VerifiedOfficialsAsync(place.Id, ct);
 
@@ -103,12 +114,15 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             (place.Parent?.Registrations ?? place.Registrations)
                 .OrderBy(r => r.Sort).ThenBy(r => r.Id)
                 .Select(r => new RegistrationView(r.ReraId, r.RegisteredName, r.Promoter, r.SourceUrl))
-                .ToList());
+                .ToList(),
+            place.IsPublished);
         return new PlaceLookup(detail, null);
     }
 
     public async Task<IReadOnlyList<PostView>> GetPostsAsync(long placeId, string? threadKey = null, PostKind? kind = null, CancellationToken ct = default)
     {
+        await LoadViewerAsync();
+        if (!await IsVisibleAsync(placeId, ct)) return [];
         var threads = await db.Threads.Where(t => t.PlaceId == placeId).ToDictionaryAsync(t => t.Id, t => t.Key, ct);
         var top = db.Posts.AsNoTracking().Where(p => p.PlaceId == placeId && p.ParentId == null && p.DeletedAt == null);
         if (threadKey is not null)
@@ -138,16 +152,31 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
 
     public async Task<IReadOnlyList<ChatMessage>> GetChatAsync(long placeId, string threadKey, CancellationToken ct = default)
     {
+        await LoadViewerAsync();
+        if (!await IsVisibleAsync(placeId, ct)) return [];
         var threadId = await db.Threads.Where(t => t.PlaceId == placeId && t.Key == threadKey).Select(t => (long?)t.Id).SingleOrDefaultAsync(ct);
         if (threadId is null) return [];
 
+        // Deleted messages stay as placeholders, as they do in an open chat, so replies keep their context.
         var newest = await db.Posts.AsNoTracking()
-            .Where(p => p.ThreadId == threadId && p.DeletedAt == null)
+            .Where(p => p.ThreadId == threadId)
             .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             .Take(ChatLimit)
             .ToListAsync(ct);
         newest.Reverse();
+        return await ToMessagesAsync(placeId, newest, ct);
+    }
 
+    public async Task<ChatMessage?> GetMessageAsync(long placeId, long postId, CancellationToken ct = default)
+    {
+        await LoadViewerAsync();
+        if (!await IsVisibleAsync(placeId, ct)) return null;
+        var post = await db.Posts.AsNoTracking().SingleOrDefaultAsync(p => p.Id == postId && p.PlaceId == placeId && p.DeletedAt == null, ct);
+        return post is null ? null : (await ToMessagesAsync(placeId, [post], ct))[0];
+    }
+
+    private async Task<List<ChatMessage>> ToMessagesAsync(long placeId, List<Post> newest, CancellationToken ct)
+    {
         // Quotes: the post each reply answers. It may be older than the window, so fetch what's missing.
         var byId = newest.ToDictionary(p => p.Id);
         var missing = newest.Where(p => p.ParentId is { } pid && !byId.ContainsKey(pid)).Select(p => p.ParentId!.Value).Distinct().ToList();
@@ -158,12 +187,18 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
         PostSnippet? Quote(Post p) => p.ParentId is { } pid && byId.TryGetValue(pid, out var parent)
             ? new PostSnippet(ctx.Author(parent.UserId).Handle, parent.DeletedAt is null ? Snip(parent.Body, 90) : "Deleted message", parent.CreatedAt)
             : null;
-        var polls = await LoadPollsAsync(newest.Where(p => p.Kind == PostKind.Poll).Select(p => p.Id).ToList(), DateTimeOffset.UtcNow, ct);
+        var polls = await LoadPollsAsync(newest.Where(p => p.Kind == PostKind.Poll && p.DeletedAt == null).Select(p => p.Id).ToList(), DateTimeOffset.UtcNow, ct);
+        var threadKeys = await db.Threads.AsNoTracking().Where(t => t.PlaceId == placeId).ToDictionaryAsync(t => t.Id, t => t.Key, ct);
 
-        return newest.Select(p => new ChatMessage(
-            p.Id, p.Kind, p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null, ctx.Author(p.UserId),
-            ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p), ctx.PhotosOf(p.Id),
-            polls.GetValueOrDefault(p.Id))).ToList();
+        return newest.Select(p => p.DeletedAt is not null
+            ? new ChatMessage(
+                p.Id, p.Kind, "", null, p.CreatedAt, false, ctx.Author(p.UserId), 0, 0, null, [], null, p.ParentId, false, [],
+                threadKeys.GetValueOrDefault(p.ThreadId), Deleted: true)
+            : new ChatMessage(
+                p.Id, p.Kind, p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null, ctx.Author(p.UserId),
+                ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p), ctx.PhotosOf(p.Id),
+                polls.GetValueOrDefault(p.Id), p.ParentId, Viewer is { } v && p.UserId == v, ctx.MineOf(p.Id),
+                threadKeys.GetValueOrDefault(p.ThreadId))).ToList();
     }
 
     /// <summary>
@@ -184,20 +219,27 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
                 .Select(g => new { OptionId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.OptionId, x => x.Count, ct);
 
+        var mine = Viewer is { } uid && optionIds.Count > 0
+            ? (await db.PollVotes.AsNoTracking().Where(v => v.UserId == uid && postIds.Contains(v.PollId)).Select(v => new { v.PollId, v.OptionId }).ToListAsync(ct))
+                .GroupBy(v => v.PollId).ToDictionary(g => g.Key, g => g.Select(v => v.OptionId).ToList())
+            : [];
+
         return polls.ToDictionary(p => p.PostId, p =>
         {
             var closed = p.ClosesAt is { } closes && closes <= now;
-            var show = closed || p.ShowResultsBeforeVote;
+            var myVotes = mine.GetValueOrDefault(p.PostId) ?? [];
+            var show = closed || p.ShowResultsBeforeVote || myVotes.Count > 0;
             var options = p.Options.OrderBy(o => o.Sort).ThenBy(o => o.Id)
                 .Select(o => new PollOptionView(o.Id, o.Text, show ? votes.GetValueOrDefault(o.Id) : null))
                 .ToList();
-            return new PollView(p.AllowMultiple, p.ClosesAt, closed, options, show ? options.Sum(o => o.Votes ?? 0) : null);
+            return new PollView(p.AllowMultiple, p.ClosesAt, closed, options, show ? options.Sum(o => o.Votes ?? 0) : null, myVotes);
         });
     }
 
     public async Task<IReadOnlyList<UnitSummary>> GetUnitsAsync(long projectId, CancellationToken ct = default)
     {
-        var rows = await db.Places.AsNoTracking()
+        await LoadViewerAsync();
+        var rows = await Visible.AsNoTracking()
             .Where(p => p.ParentId == projectId && p.MergedIntoId == null)
             .Select(p => new
             {
@@ -217,6 +259,8 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
 
     public async Task<PeopleSummary> GetPeopleAsync(long placeId, CancellationToken ct = default)
     {
+        await LoadViewerAsync();
+        if (!await IsVisibleAsync(placeId, ct)) return new PeopleSummary([], []);
         var roles = await db.Memberships.Where(m => m.PlaceId == placeId)
             .GroupBy(m => m.Role)
             .Select(g => new RoleCount(g.Key, g.Count()))
@@ -233,7 +277,7 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
     {
         for (var hop = 0; hop < 8; hop++)
         {
-            var p = await db.Places.Where(x => x.Id == placeId).Select(x => new { x.PublicSlug, x.MergedIntoId }).SingleOrDefaultAsync(ct);
+            var p = await Visible.Where(x => x.Id == placeId).Select(x => new { x.PublicSlug, x.MergedIntoId }).SingleOrDefaultAsync(ct);
             if (p is null) return PlaceLookup.Missing;
             if (p.MergedIntoId is null) return new PlaceLookup(null, p.PublicSlug);
             placeId = p.MergedIntoId.Value;
@@ -246,8 +290,11 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
         Dictionary<long, MembershipRole> Roles,
         Dictionary<long, OfficialKind> Officials,
         Dictionary<(long PostId, ReactionType Type), int> Reactions,
-        ILookup<long, PhotoView> Photos)
+        ILookup<long, PhotoView> Photos,
+        ILookup<long, ReactionType> Mine)
     {
+        public List<ReactionType> MineOf(long postId) => Mine[postId].ToList();
+
         public List<PhotoView> PhotosOf(long postId) => Photos[postId].ToList();
 
         public AuthorView Author(long userId) => Users.TryGetValue(userId, out var u)
@@ -273,6 +320,9 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             .GroupBy(r => new { r.PostId, r.Type })
             .Select(g => new { g.Key.PostId, g.Key.Type, Count = g.Count() })
             .ToListAsync(ct);
+        var myReactions = Viewer is { } uid
+            ? await db.Reactions.AsNoTracking().Where(r => r.UserId == uid && postIds.Contains(r.PostId)).Select(r => new { r.PostId, r.Type }).ToListAsync(ct)
+            : [];
         var photos = await db.PostPhotos.AsNoTracking().Where(x => postIds.Contains(x.PostId))
             .OrderBy(x => x.Sort).ThenBy(x => x.Id)
             .Select(x => new { x.PostId, x.Url, x.Caption })
@@ -282,7 +332,8 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
             roles,
             officials.GroupBy(o => o.UserId).ToDictionary(g => g.Key, g => g.First().Kind),
             reactions.ToDictionary(r => (r.PostId, r.Type), r => r.Count),
-            photos.ToLookup(x => x.PostId, x => new PhotoView(x.Url, x.Caption, PlaceSource.User)));
+            photos.ToLookup(x => x.PostId, x => new PhotoView(x.Url, x.Caption, PlaceSource.User)),
+            myReactions.ToLookup(r => r.PostId, r => r.Type));
     }
 
     private static string Snip(string body, int max = 80)

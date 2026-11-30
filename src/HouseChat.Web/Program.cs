@@ -23,6 +23,14 @@ builder.Services.AddScoped<IFeedService, FeedService>();
 builder.Services.AddScoped<IPlaceService, PlaceService>();
 builder.Services.AddScoped<IBuilderService, BuilderService>();
 builder.Services.AddScoped<PollService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, ClaimsCurrentUser>();
+builder.Services.AddSingleton<IPlaceEvents, PlaceEventBus>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<IMembershipService, MembershipService>();
+builder.Services.AddScoped<IHomeService, HomeService>();
+builder.Services.AddScoped<IDiscussionService, DiscussionService>();
+builder.Services.AddScoped<ServiceGate>();
 var seedFiles = builder.Configuration.GetSection("Seed:Files").Get<string[]>() ?? [];
 builder.Services.AddSingleton(new SiteInfo { SampleData = builder.Configuration.GetValue<bool>("Seed:IsSample") });
 

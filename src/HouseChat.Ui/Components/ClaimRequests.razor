@@ -1,0 +1,28 @@
+@* Pending claims on a flat, for its owners (interactive island). Claims aren't verified, so an owner decides who else joins.
+   Shows who is asking and how they are connected, never a flat number. *@
+<section class="hc-requests" aria-label="Requests to join this flat">
+    <h3 class="hc-h2">Requests</h3>
+    <ul>
+        @foreach (var r in Requests)
+        {
+            <li @key="(r.PlaceId, r.UserId)">
+                <span class="hc-request-who">
+                    <strong>@r.DisplayName</strong>
+                    <span class="hc-sub">@Fmt.Role(r.Role) · asked @Fmt.Date(r.RequestedAt)@(ShowFlat ? $" · {r.HomeTitle}" : "")</span>
+                </span>
+                <span class="hc-row-btns">
+                    <button type="button" class="hc-btn hc-btn-small" disabled="@Busy" @onclick="() => OnAccept.InvokeAsync(r)">Accept</button>
+                    <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" disabled="@Busy" @onclick="() => OnDecline.InvokeAsync(r)">Decline</button>
+                </span>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ClaimRequest> Requests { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool ShowFlat { get; set; }
+    [Parameter] public EventCallback<ClaimRequest> OnAccept { get; set; }
+    [Parameter] public EventCallback<ClaimRequest> OnDecline { get; set; }
+}

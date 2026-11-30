@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
 using System.Text.RegularExpressions;
+using HouseChat.Data;
+using HouseChat.Web.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace HouseChat.Web.Admin;
@@ -11,7 +14,7 @@ public sealed class StorageOptions
 }
 
 /// <summary>
-/// Stores uploaded photos on disk and serves them at /media/{file}. JPEG and PNG only, up to 5 MB.
+/// Stores uploaded photos on disk and serves them at /media/{file} (private ones at /private-media/{file}, to claimants only). JPEG and PNG only, up to 5 MB.
 /// Metadata (EXIF, XMP, text chunks) is removed before saving: phone photos carry GPS coordinates,
 /// which on a housing site can reveal where someone lives. Object storage (R2/B2) can replace this later.
 /// </summary>
@@ -30,8 +33,54 @@ public sealed partial class MediaStore
         Directory.CreateDirectory(Root);
     }
 
+    /// <summary>A store rooted at a folder (tests, tools).</summary>
+    public MediaStore(string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        Root = root;
+        Directory.CreateDirectory(Root);
+    }
+
+    private string PrivateRoot => Path.Combine(Root, "private");
+
+    /// <summary>Url prefix of private photos, served only by the authorised endpoint (never the public /media path).</summary>
+    public const string PrivatePrefix = "/private-media/";
+
     /// <summary>Saves a photo and returns its public URL ("/media/….jpg"). Throws InvalidDataException for anything else.</summary>
     public async Task<string> SaveAsync(Stream input, CancellationToken ct = default)
+    {
+        var (name, clean) = await CleanAsync(input, ct);
+        await File.WriteAllBytesAsync(Path.Combine(Root, name), clean, ct);
+        return $"/media/{name}";
+    }
+
+    /// <summary>
+    /// Saves a photo that only authorised members may fetch and returns its URL ("/private-media/….jpg"). It lives in a
+    /// subfolder the public /media path can't reach; /private-media checks who is asking.
+    /// </summary>
+    public async Task<string> SavePrivateAsync(Stream input, CancellationToken ct = default)
+    {
+        var (name, clean) = await CleanAsync(input, ct);
+        Directory.CreateDirectory(PrivateRoot);
+        await File.WriteAllBytesAsync(Path.Combine(PrivateRoot, name), clean, ct);
+        return $"{PrivatePrefix}{name}";
+    }
+
+    /// <summary>The file for a /private-media name, or null if it isn't one we issue.</summary>
+    public string? PrivatePathFor(string name) =>
+        FileName().IsMatch(name) && File.Exists(Path.Combine(PrivateRoot, name)) ? Path.Combine(PrivateRoot, name) : null;
+
+    /// <summary>Removes a stored photo by the URL SaveAsync or SavePrivateAsync returned. Missing files are ignored.</summary>
+    public void Delete(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var name = url[(url.LastIndexOf('/') + 1)..];
+        if (!FileName().IsMatch(name)) return;
+        var path = url.StartsWith(PrivatePrefix, StringComparison.Ordinal) ? Path.Combine(PrivateRoot, name) : Path.Combine(Root, name);
+        if (File.Exists(path)) File.Delete(path);
+    }
+
+    private static async Task<(string Name, byte[] Clean)> CleanAsync(Stream input, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
         using var buffer = new MemoryStream();
@@ -45,9 +94,7 @@ public sealed partial class MediaStore
             [0x89, 0x50, 0x4E, 0x47, ..] => ("png", StripPng(bytes)),
             _ => throw new InvalidDataException("Use a JPEG or PNG photo."),
         };
-        var name = $"{Guid.NewGuid():N}.{ext}";
-        await File.WriteAllBytesAsync(Path.Combine(Root, name), clean, ct);
-        return $"/media/{name}";
+        return ($"{Guid.NewGuid():N}.{ext}", clean);
     }
 
     /// <summary>The file for a /media name, or null if the name isn't one we issue (no paths, no traversal).</summary>
@@ -100,13 +147,36 @@ public sealed partial class MediaStore
 
 public static class MediaEndpoints
 {
-    public static void MapMedia(this WebApplication app) =>
+    public static void MapMedia(this WebApplication app)
+    {
         app.MapGet("/media/{name}", (string name, MediaStore store, HttpContext http) =>
         {
             var path = store.PathFor(name);
             if (path is null) return Results.NotFound();
             // Names are random and never reused, so the file can be cached for a long time.
             http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-            return Results.File(path, name.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg");
+            return Results.File(path, ContentType(name));
         });
+
+        // Private home photos: only a claimant of the flat's page may fetch one. Everyone else, signed in or not,
+        // gets the same 404 as for a file that doesn't exist.
+        app.MapGet("/private-media/{name}", async (string name, MediaStore store, HouseChatDb db, HttpContext http, CancellationToken ct) =>
+        {
+            var userId = ClaimsCurrentUser.FromPrincipal(http.User);
+            var path = store.PrivatePathFor(name);
+            if (userId is null || path is null) return Results.NotFound();
+            var url = MediaStore.PrivatePrefix + name;
+            if (!await MayViewPrivatePhotoAsync(db, userId.Value, url, ct)) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=3600";
+            return Results.File(path, ContentType(name));
+        });
+    }
+
+    /// <summary>True when the user holds an accepted claim on the flat the private photo belongs to. Pending and declined claims don't.</summary>
+    public static Task<bool> MayViewPrivatePhotoAsync(HouseChatDb db, long userId, string url, CancellationToken ct) =>
+        db.HomePhotos.AnyAsync(p => p.Url == url
+            && db.ProjectUnits.Any(u => u.HomePlaceId == p.PlaceId
+                && db.UnitClaims.Any(c => c.UnitId == u.Id && c.UserId == userId && c.Status == HouseChat.Domain.ClaimStatus.Accepted)), ct);
+
+    private static string ContentType(string name) => name.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
 }

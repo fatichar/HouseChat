@@ -323,6 +323,18 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
             outputs.Add(await places.GetChatAsync(f.Id, "main"));
             outputs.Add(await places.GetUnitsAsync(f.ParentId!.Value));
             outputs.Add(await places.GetPeopleAsync(f.Id));
+            // Write-side read models, for a signed-out viewer and for a member of the page.
+            var firstMessage = await db.Posts.Where(p => p.PlaceId == f.Id && p.DeletedAt == null).Select(p => (long?)p.Id).FirstOrDefaultAsync();
+            if (firstMessage is { } mid) outputs.Add((object?)await places.GetMessageAsync(f.Id, mid) ?? "none");
+            outputs.Add(await new MembershipService(db, new FixedUser(null)).GetAccessAsync(f.Id));
+            var member = await db.Memberships.Where(m => m.PlaceId == f.Id).Select(m => (long?)m.UserId).FirstOrDefaultAsync();
+            if (member is { } uid)
+            {
+                var asMember = new FixedUser(uid);
+                outputs.Add(await new MembershipService(db, asMember).GetAccessAsync(f.Id));
+                outputs.Add(await new ProfileService(db, asMember).GetMyPagesAsync());
+                outputs.Add((object?)await new HomeService(db, asMember, new Web.Admin.MediaStore(Path.Combine(Path.GetTempPath(), "hc-readside"))).GetAsync(f.Id) ?? "none");
+            }
         }
 
         // Timestamps carry fractional seconds that could contain any digits; drop them first.
@@ -330,6 +342,50 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
         foreach (var f in flats)
             Assert.DoesNotContain(f.UnitNoPrivate!, json, StringComparison.Ordinal);
         Assert.DoesNotContain("UnitNo", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The unit list holds flat numbers for moderators. They appear in the console's unit list and nowhere else:
+    /// not in any read model the members' UI uses, and not in the console's other lists or the import result.
+    /// </summary>
+    [Fact]
+    public async Task Unit_list_flat_numbers_appear_only_in_the_moderator_unit_list()
+    {
+        await using var db = fx.Pg.NewDb();
+        var admin = new Web.Admin.AdminService(db);
+        var riverstone = await db.Places.SingleAsync(p => p.PublicSlug == "riverstone-heights-kharadi");
+        var units = await db.ProjectUnits.Where(u => u.ProjectId == riverstone.Id).ToListAsync();
+        Assert.True(units.Count >= 60);
+        var flatNumbers = units.Select(u => u.UnitNoPrivate).Where(n => n.Length >= 4 && n.All(char.IsDigit)).ToList();
+        Assert.NotEmpty(flatNumbers);
+
+        var places = new PlaceService(db);
+        var outputs = new List<object>
+        {
+            await new FeedService(db).GetFeedAsync(new FeedQuery()),
+            await new FeedService(db).GetFeedAsync(new FeedQuery("riverstone")),
+            await new FeedService(db).GetFeaturedAsync(),
+            await new BuilderService(db).FindAsync("sample-developers"),
+            await places.FindAsync(riverstone.PublicSlug),
+            await places.GetUnitsAsync(riverstone.Id),
+            await places.GetPeopleAsync(riverstone.Id),
+            await places.GetPostsAsync(riverstone.Id),
+            // The console's other lists and results.
+            await admin.ListPlacesAsync(null, null),
+            await admin.GetProjectAsync(riverstone.Id) ?? throw new InvalidOperationException(),
+            await admin.ImportAsync(fx.Seed),
+        };
+        foreach (var thread in new[] { "general", "progress" }) outputs.Add(await places.GetChatAsync(riverstone.Id, thread));
+
+        var json = Timestamp().Replace(JsonSerializer.Serialize(outputs), "\"<time>\"");
+        foreach (var n in flatNumbers) Assert.DoesNotContain(n, json, StringComparison.Ordinal);
+        Assert.DoesNotContain("UnitNo", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\"Flat\"", json, StringComparison.Ordinal);
+
+        // Control: the moderator list does carry them, so the check above can fail.
+        var moderatorJson = JsonSerializer.Serialize(await admin.ListUnitsAsync(riverstone.Id));
+        Assert.Contains("1203", moderatorJson, StringComparison.Ordinal);
+        Assert.Contains("\"Flat\"", moderatorJson, StringComparison.Ordinal);
     }
 
     [GeneratedRegex("\"\\d{4}-\\d{2}-\\d{2}T[^\"]*\"")]

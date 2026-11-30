@@ -1,0 +1,79 @@
+@inject IHomeService Homes
+@inject ServiceGate Calls
+@inject NavigationManager Nav
+
+@* For the owners of a flat (interactive island): whether its page is private or published, and the switch.
+   Publishing or making it private reloads the page, since that changes what everyone sees. *@
+@if (_home is { } home)
+{
+    <div class="hc-homebar @(home.IsPublished ? "is-public" : "is-private")">
+        @if (!home.IsPublished)
+        {
+            <p><span aria-hidden="true">🔒</span> Only owners of this flat see this page.</p>
+            <button type="button" class="hc-btn hc-btn-small" disabled="@_busy" @onclick="Publish">@(_busy ? "Publishing…" : "Publish")</button>
+        }
+        else if (_confirm)
+        {
+            <p>Make it private? This hides the page and everyone's posts on it until it's published again.</p>
+            <span class="hc-homebar-btns">
+                <button type="button" class="hc-btn hc-btn-small hc-btn-danger" disabled="@_busy" @onclick="Unpublish">Make private</button>
+                <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" @onclick="() => _confirm = false">Cancel</button>
+            </span>
+        }
+        else
+        {
+            <p>Published@(home.PublishedBy is { } by ? $" by {by}" : "")@(home.PublishedAt is { } at ? $" · {Fmt.Date(at)}" : "")</p>
+            <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" @onclick="() => _confirm = true">Make private</button>
+        }
+    </div>
+    @if (_requests.Count > 0)
+    {
+        <ClaimRequests Requests="_requests" Busy="_busy" OnAccept="r => Decide(() => Homes.AcceptClaimAsync(r.PlaceId, r.UserId))" OnDecline="r => Decide(() => Homes.DeclineClaimAsync(r.PlaceId, r.UserId))" />
+    }
+    @if (_error is not null)
+    {
+        <p class="hc-error hc-pad" role="alert">@_error</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+
+    private HomeRecord? _home;
+    private bool _busy;
+    private bool _confirm;
+    private string? _error;
+    private IReadOnlyList<ClaimRequest> _requests = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _home = await Calls.RunAsync(() => Homes.GetAsync(PlaceId));
+        if (_home is not null) await LoadRequests();
+    }
+
+    private async Task LoadRequests() => _requests = await Calls.RunAsync(() => Homes.GetClaimRequestsAsync(PlaceId));
+
+    private async Task Decide(Func<Task<WriteResult>> call)
+    {
+        _busy = true;
+        _error = null;
+        var result = await Calls.RunAsync(call);
+        _busy = false;
+        if (!result.Ok) _error = result.Error ?? "That didn't work. Try again.";
+        await LoadRequests();
+    }
+
+    private Task Publish() => Run(() => Homes.PublishAsync(PlaceId));
+
+    private Task Unpublish() => Run(() => Homes.UnpublishAsync(PlaceId));
+
+    private async Task Run(Func<Task<WriteResult>> call)
+    {
+        _busy = true;
+        _error = null;
+        var result = await Calls.RunAsync(call);
+        _busy = false;
+        if (result.Ok) Nav.NavigateTo(Nav.Uri, forceLoad: true);
+        else _error = result.Error ?? "That didn't work. Try again.";
+    }
+}

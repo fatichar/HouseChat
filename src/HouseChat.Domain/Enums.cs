@@ -8,8 +8,11 @@ public enum PlaceStatus { UnderConstruction, Ready, Occupied }
 /// <summary>Where a place or fact came from. Sample marks made-up development data, never shown as real.</summary>
 public enum PlaceSource { Rera, User, Sample }
 
-/// <summary>Self-declared relation to a place. Shown as a badge on every post.</summary>
-public enum MembershipRole { Owner, Resident, Tenant, Buyer, Prospect, Visitor }
+/// <summary>
+/// Self-declared relation to a place (section 3.4): existing buyer, prospective buyer, tenant / resident, builder rep,
+/// bank / finance, broker. Shown as a plain badge on every post; only verification adds the tick.
+/// </summary>
+public enum MembershipRole { Buyer, Prospect, Tenant, BuilderRep, Finance, Broker }
 
 /// <summary>A verified official speaks for a place: the owner of a property, or the builder of a project.</summary>
 public enum OfficialKind { Owner, Builder }
@@ -23,3 +26,9 @@ public enum ReactionType { Helpful, Join }
 public enum ReportKind { Duplicate, Abuse, WrongInfo }
 
 public enum ReportStatus { Open, Merged, Rejected, Resolved }
+
+/// <summary>
+/// Where a flat claim stands (section 3.4). The first claim of a flat is Accepted at once; a later one is Pending until a
+/// current claimant (or a moderator) accepts or declines it. Only Accepted claims give access to the home page.
+/// </summary>
+public enum ClaimStatus { Accepted, Pending, Declined }

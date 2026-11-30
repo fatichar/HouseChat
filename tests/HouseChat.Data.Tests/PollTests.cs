@@ -16,6 +16,10 @@ public partial class PollTests(SampleFixture fx) : IClassFixture<SampleFixture>
         var user = new User { FirebaseUid = $"test:poll-voter-{n}-{Guid.NewGuid():N}", Handle = $"pollvoter{n}-{Guid.NewGuid():N}"[..20], DisplayName = $"Voter {n}" };
         db.Users.Add(user);
         await db.SaveChangesAsync();
+        // Only members of the page take part in its polls.
+        var placeId = await db.Places.Where(p => p.PublicSlug == SamplePlaceSlug).Select(p => p.Id).SingleAsync();
+        db.Memberships.Add(new Membership { UserId = user.Id, PlaceId = placeId, Role = MembershipRole.Prospect });
+        await db.SaveChangesAsync();
         return user;
     }
 
@@ -154,6 +158,21 @@ public partial class PollTests(SampleFixture fx) : IClassFixture<SampleFixture>
         await using var db = fx.Pg.NewDb();
         var voter = await NewVoterAsync(db);
         Assert.Equal(VoteResult.NotFound, await new PollService(db).VoteAsync(voter.Id, -1, [1], DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public async Task Only_members_of_the_page_can_vote()
+    {
+        await using var db = fx.Pg.NewDb();
+        var place = await PlaceAsync(db);
+        var author = await NewVoterAsync(db);
+        var outsider = await NewVoterAsync(db);
+        await db.Memberships.Where(m => m.UserId == outsider.Id).ExecuteDeleteAsync();
+        var postId = await NewPollAsync(db, place, author, multi: false, closesAt: null, showBefore: true, "Yes", "No");
+        var (yes, _) = await OptionIdsAsync(db, postId);
+
+        Assert.Equal(VoteResult.NotMember, await new PollService(db).VoteAsync(outsider.Id, postId, [yes], DateTimeOffset.UtcNow));
+        Assert.False(await db.PollVotes.AnyAsync(v => v.UserId == outsider.Id));
     }
 
     private static async Task<(long First, long Second)> OptionIdsAsync(HouseChatDb db, long postId)

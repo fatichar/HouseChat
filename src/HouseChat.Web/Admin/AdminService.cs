@@ -56,6 +56,41 @@ public sealed record PhotoRow(long Id, string Url, string Caption, int Sort);
 
 public sealed record SimilarPlace(long Id, string Slug, string Name, string Locality, double Score);
 
+/// <summary>
+/// One flat on a project's unit list, for the console only: moderators may see flat numbers here and nowhere else.
+/// Claims are counted, never named.
+/// </summary>
+/// <summary>A person with a claim on a flat, for the moderator's unit list.</summary>
+public sealed record ClaimantRow(long UserId, string Name);
+
+/// <summary><see cref="Claims"/> counts accepted claimants; <see cref="Accepted"/> and <see cref="Pending"/> name them (Pending can be decided here).</summary>
+public sealed record UnitRow(long Id, string Tower, string Flat, int? Floor, string? Config, int Claims, bool HasHomePage,
+    IReadOnlyList<ClaimantRow>? Accepted = null, IReadOnlyList<ClaimantRow>? Pending = null);
+
+/// <summary>A project's unit list for one tower ("" = no tower), ordered by floor then flat number.</summary>
+public sealed record TowerUnits(string Tower, IReadOnlyList<UnitRow> Units);
+
+/// <summary>Form for the per-tower generator. Blank tower means a project without towers.</summary>
+public sealed class UnitGeneratorForm
+{
+    public string? Tower { get; set; }
+    public int FloorFrom { get; set; } = 1;
+    public int FloorTo { get; set; } = 10;
+    public int FlatsPerFloor { get; set; } = 4;
+    /// <summary>Tokens <c>{floor}</c> and <c>{nn}</c>; the default gives 1201..1204 on floor 12.</summary>
+    public string Pattern { get; set; } = UnitGenerator.DefaultPattern;
+    public string? Config { get; set; }
+
+    public UnitGenerator ToGenerator() => new(string.IsNullOrWhiteSpace(Tower) ? null : Tower.Trim(), FloorFrom, FloorTo, FlatsPerFloor,
+        string.IsNullOrWhiteSpace(Pattern) ? UnitGenerator.DefaultPattern : Pattern.Trim(), string.IsNullOrWhiteSpace(Config) ? null : Config.Trim());
+}
+
+/// <summary>What a generator run did: flats added, flats already listed (skipped), or why it couldn't run.</summary>
+public sealed record UnitsResult(int Added, int Skipped, string? Error = null)
+{
+    public bool Ok => Error is null;
+}
+
 /// <summary>Outcome of a save: the project, or what stopped it (a duplicate points at the existing page).</summary>
 public sealed record SaveResult(long? Id, string? Slug, string? Error, string? ExistingSlug = null)
 {
@@ -333,9 +368,85 @@ public sealed class AdminService(HouseChatDb db)
         await db.PlacePhotos.Where(x => x.Id == photoId).ExecuteDeleteAsync(ct);
     }
 
+    // ---------- Units ----------
+
+    /// <summary>The project's unit list grouped by tower. Moderator console only: this is the one place flat numbers are returned.</summary>
+    public async Task<List<TowerUnits>> ListUnitsAsync(long projectId, CancellationToken ct = default)
+    {
+        var rows = await db.ProjectUnits.AsNoTracking().Where(u => u.ProjectId == projectId)
+            .Select(u => new
+            {
+                u.Id, u.Tower, u.UnitNoPrivate, u.Floor, u.Config, u.HomePlaceId,
+            })
+            .ToListAsync(ct);
+        var unitIds = rows.Select(r => r.Id).ToList();
+        var claimants = await db.UnitClaims.AsNoTracking()
+            .Where(c => unitIds.Contains(c.UnitId) && c.Status != ClaimStatus.Declined)
+            .OrderBy(c => c.CreatedAt)
+            .Select(c => new { c.UnitId, c.UserId, c.Status, Name = db.Users.Where(x => x.Id == c.UserId).Select(x => x.DisplayName).FirstOrDefault() })
+            .ToListAsync(ct);
+        List<ClaimantRow> Of(long unitId, ClaimStatus status) =>
+            claimants.Where(c => c.UnitId == unitId && c.Status == status).Select(c => new ClaimantRow(c.UserId, c.Name ?? "Former member")).ToList();
+        return rows
+            .Select(r => new UnitRow(r.Id, r.Tower ?? "", r.UnitNoPrivate, r.Floor, r.Config, Of(r.Id, ClaimStatus.Accepted).Count, r.HomePlaceId is not null,
+                Of(r.Id, ClaimStatus.Accepted), Of(r.Id, ClaimStatus.Pending)))
+            .GroupBy(r => r.Tower, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new TowerUnits(g.Key, g
+                .OrderBy(u => u.Floor ?? int.MaxValue).ThenBy(u => u.Flat.Length).ThenBy(u => u.Flat, StringComparer.OrdinalIgnoreCase).ToList()))
+            .ToList();
+    }
+
+    /// <summary>
+    /// A moderator settles a pending claim, e.g. in a dispute between co-owners (section 3.4). Console only. Null when done,
+    /// otherwise the reason it wasn't.
+    /// </summary>
+    public async Task<string?> DecideClaimAsync(long unitId, long userId, bool accept, long? moderatorId = null, CancellationToken ct = default)
+    {
+        db.ChangeTracker.Clear();
+        var done = accept
+            ? await ClaimDecisions.AcceptAsync(db, unitId, userId, moderatorId, ct)
+            : await ClaimDecisions.DeclineAsync(db, unitId, userId, moderatorId, ct);
+        return done ? null : "That claim is no longer waiting.";
+    }
+
+    /// <summary>Adds a tower's flats from the generator. Flats already listed are skipped, so running it twice adds nothing.</summary>
+    public async Task<UnitsResult> GenerateUnitsAsync(long projectId, UnitGeneratorForm form, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        var generator = form.ToGenerator();
+        if (generator.Validate() is { } problem) return new UnitsResult(0, 0, problem);
+        if (!await db.Places.AnyAsync(p => p.Id == projectId && p.Kind == PlaceKind.Project, ct)) return new UnitsResult(0, 0, "No such project.");
+        try
+        {
+            var result = await UnitListing.AddAsync(db, projectId, generator.Generate(), ct);
+            return new UnitsResult(result.Added, result.Skipped);
+        }
+        catch (InvalidDataException ex)
+        {
+            return new UnitsResult(0, 0, ex.Message);
+        }
+    }
+
+    /// <summary>The flat numbers a generator would make, first and last few, for the preview beside the form.</summary>
+    public static IReadOnlyList<string> PreviewUnits(UnitGeneratorForm form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        var g = form.ToGenerator();
+        return g.Validate() is not null ? [] : g.Generate().Take(8).Select(u => u.Flat).ToList();
+    }
+
+    /// <summary>Removes a flat from the list. A flat that someone has claimed stays: it has a home page and owners attached.</summary>
+    public async Task<string?> DeleteUnitAsync(long unitId, CancellationToken ct = default)
+    {
+        if (await db.UnitClaims.AnyAsync(c => c.UnitId == unitId, ct)) return "That flat has been claimed, so it can't be removed.";
+        await db.ProjectUnits.Where(u => u.Id == unitId).ExecuteDeleteAsync(ct);
+        return null;
+    }
+
     // ---------- Import ----------
 
-    /// <summary>Applies a seed-format JSON file (localities, projects, facts, phases). Existing rows are left alone.</summary>
+    /// <summary>Applies a seed-format JSON file (localities, projects, facts, phases, unit lists). Existing rows are left alone.</summary>
     public async Task<SeedResult> ImportAsync(SeedFile file, CancellationToken ct = default) =>
         await Seeder.ApplyAsync(db, file, DateTimeOffset.UtcNow, ct);
 
