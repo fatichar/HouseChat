@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <ResourcePreloader />
+    @* Before the stylesheet, so a page never flashes the other theme: the light / dark choice from the sun / moon button. *@
+    <script>try { var t = localStorage.getItem('hc-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { }</script>
     <link rel="stylesheet" href="@Assets["_content/HouseChat.Ui/housechat.css"]" />
     <meta name="color-scheme" content="light dark" />
     <link rel="stylesheet" href="@Assets["HouseChat.Web.styles.css"]" />

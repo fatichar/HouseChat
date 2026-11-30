@@ -2,6 +2,12 @@
 
 @* Top-bar account area. Signed in: your picture or initials, opening a menu with your profile, the console for moderators, and sign out. Signed out: sign in,
    coming back to this page afterwards. *@
+<div class="hc-account-area">
+@* Light / dark: housechat.js flips it and remembers the choice on this device; without one the page follows the device. *@
+<button type="button" class="hc-theme-btn" data-hc-theme-toggle aria-label="Switch light or dark mode" title="Switch light or dark mode">
+    <svg class="hc-theme-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+    <svg class="hc-theme-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+</button>
 <AuthorizeView>
     <Authorized>
         @{
@@ -43,6 +49,7 @@
         <a class="hc-account-signin" href="@SignInHref" data-enhance-nav="false">Sign in</a>
     </NotAuthorized>
 </AuthorizeView>
+</div>
 
 @code {
     private string SignInHref

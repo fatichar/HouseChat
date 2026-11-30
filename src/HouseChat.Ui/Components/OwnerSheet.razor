@@ -1,0 +1,63 @@
+@inject IMembershipService Members
+@inject ServiceGate Calls
+
+@* "I own a flat here": a project member with another role switches to existing buyer, giving their flat if they want, so they
+   can post where only owners post. Claims aren't verified: a flat that already has an owner waits for them to accept. *@
+<Sheet Title="Do you own a flat here?" OnClose="OnClose">
+    <p class="hc-hint">You'll show as an existing buyer on this project, with the badge on your posts. You can change it later from your profile.</p>
+    @if (_units is null)
+    {
+        <p class="hc-hint">Loading units…</p>
+    }
+    else
+    {
+        <UnitPicker Choices="_units" @bind-Value="_unit" />
+        @if (_units.Count > 0)
+        {
+            <p class="hc-hint">@(_unit is null
+                ? "Not ready to pick it? You can add your unit later from your profile."
+                : "If someone already claimed this flat, they'll be asked to accept you.")</p>
+        }
+    }
+    @if (_error is not null)
+    {
+        <p class="hc-error" role="alert">@_error</p>
+    }
+    <div class="hc-sheet-actions">
+        <button type="button" class="hc-btn" disabled="@(_units is null || _busy)" @onclick="Confirm">@(_busy ? "Saving…" : "I'm an owner")</button>
+    </div>
+</Sheet>
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<JoinOutcome> OnDone { get; set; }
+
+    private IReadOnlyList<UnitChoice>? _units;
+    private UnitChoice? _unit;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _units = await Calls.RunAsync(() => Members.GetUnitChoicesAsync(PlaceId));
+        // A flat you gave before (a claim still waiting, or kept after switching role) is picked for you.
+        _unit = _units.FirstOrDefault(u => u.Mine);
+    }
+
+    private async Task Confirm()
+    {
+        _busy = true;
+        _error = null;
+        var unit = _unit;
+        var result = await Calls.RunAsync(() => Members.ChangeRoleAsync(PlaceId, MembershipRole.Buyer, unit?.UnitId));
+        _busy = false;
+        if (!result.Ok || result.Value is null)
+        {
+            _error = result.Error ?? "That didn't work. Try again.";
+            return;
+        }
+        var title = unit is null ? null : HouseChat.Domain.Place.UnitLabel(unit.Tower, unit.Floor, unit.Config);
+        await OnDone.InvokeAsync(new JoinOutcome(result.Value, title));
+    }
+}

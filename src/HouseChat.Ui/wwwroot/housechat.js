@@ -168,3 +168,43 @@ document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     document.querySelectorAll('details.hc-account-menu[open]').forEach(d => { d.open = false; d.querySelector('summary')?.focus(); });
 });
+
+// Light / dark: the sun / moon button by the account menu. With no choice stored the page follows the device; a choice
+// is kept on this device as hc-theme (App.razor applies it before the page paints). Picking what the device already
+// shows clears the choice, so the page goes back to following the device.
+(function () {
+    var root = document.documentElement, deviceDark = window.matchMedia('(prefers-color-scheme: dark)');
+    function device() { return deviceDark.matches ? 'dark' : 'light'; }
+    function stored() {
+        try { var t = localStorage.getItem('hc-theme'); return t === 'light' || t === 'dark' ? t : null; } catch (e) { return null; }
+    }
+    function labels() {
+        var label = (root.dataset.theme || device()) === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        document.querySelectorAll('[data-hc-theme-toggle]').forEach(function (b) { b.setAttribute('aria-label', label); b.title = label; });
+    }
+    function apply() {
+        var t = stored();
+        if (t) root.dataset.theme = t;
+        else if (!root.hasAttribute('data-hc-theme-unsaved')) delete root.dataset.theme;
+        labels();
+    }
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest || !e.target.closest('[data-hc-theme-toggle]')) return;
+        var next = (root.dataset.theme || device()) === 'dark' ? 'light' : 'dark';
+        try {
+            if (next === device()) localStorage.removeItem('hc-theme'); else localStorage.setItem('hc-theme', next);
+            root.removeAttribute('data-hc-theme-unsaved');
+        } catch (err) {
+            root.setAttribute('data-hc-theme-unsaved', ''); // storage blocked: still switch, for this page
+        }
+        if (next === device() && !root.hasAttribute('data-hc-theme-unsaved')) delete root.dataset.theme; else root.dataset.theme = next;
+        labels();
+    });
+    if (deviceDark.addEventListener) deviceDark.addEventListener('change', labels);
+    apply();
+    // Enhanced navigation swaps the page in place: put the choice back and label the new page's button.
+    var waitBlazor = setInterval(function () {
+        if (window.Blazor && Blazor.addEventListener) { clearInterval(waitBlazor); Blazor.addEventListener('enhancedload', apply); }
+    }, 200);
+    setTimeout(function () { clearInterval(waitBlazor); }, 10000);
+})();

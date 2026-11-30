@@ -52,6 +52,34 @@
         --hc-ink-pct: 50%;
     }
 }
+/* Dark picked with the sun / moon button (data-theme="dark"), whatever the device says. Keep these in step with the
+   device-dark values above; the component rules that change in dark have their forced copies at the end of the file. */
+:root[data-theme="dark"] {
+    --hc-bg: #0d0d0f;
+    --hc-surface: #17171a;
+    --hc-fg: #ececef;
+    --hc-muted: #a0a0aa;
+    --hc-tint: #222226;
+    --hc-border: #2c2c31;
+    --hc-accent: #2fd3a6;
+    --hc-accent-ink: #7fe8c9;
+    --hc-accent-soft: #10322a;
+    --hc-on-accent: #04241b;
+    --hc-star: #fbbf24;
+    --hc-ok-bg: #12291b;
+    --hc-ok-fg: #8fdcab;
+    --hc-ok-solid: #22a957;
+    --hc-ok-border: #2e5a3e;
+    --hc-note-bg: #2d2511;
+    --hc-note-fg: #f1d88f;
+    --hc-chat-bg: #17171a;
+    --hc-mix-base: #17171a;
+    --hc-ink-base: #ffffff;
+    --hc-soft-pct: 26%;
+    --hc-ink-pct: 50%;
+    color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -884,3 +912,27 @@ a.hc-pcard-title:hover { text-decoration: underline; }
     font: inherit; color: var(--hc-fg); text-decoration: none; cursor: pointer;
 }
 .hc-account-pop a:hover, .hc-account-pop button:hover, .hc-account-pop a:focus-visible, .hc-account-pop button:focus-visible { background: var(--hc-tint); outline: none; }
+
+/* Light / dark button, left of the account menu */
+.hc-account-area { display: flex; align-items: center; gap: 6px; }
+.hc-theme-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; background: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; color: var(--hc-muted);
+}
+.hc-theme-btn:hover { background: var(--hc-tint); color: var(--hc-fg); }
+.hc-theme-btn:focus-visible { outline: 2px solid var(--hc-accent-ink); outline-offset: 2px; }
+.hc-theme-sun { display: none; }
+:root[data-theme="dark"] .hc-theme-moon { display: none; }
+:root[data-theme="dark"] .hc-theme-sun { display: block; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .hc-theme-moon { display: none; }
+    :root:not([data-theme="light"]) .hc-theme-sun { display: block; }
+}
+
+/* Forced dark (data-theme="dark"): copies of the component rules that change under the device-dark media queries above. */
+:root[data-theme="dark"] .hc-card-ini { color: color-mix(in srgb, var(--h) 70%, #fff); }
+:root[data-theme="dark"] .hc-tag-status { background: #3a2a07; color: #fcd58a; }
+:root[data-theme="dark"] .hc-tag-late { background: #3d1a10; color: #fdba9f; }
+:root[data-theme="dark"] .hc-admin-error, :root[data-theme="dark"] .hc-signin-error { background: #3d1a10; color: #fdba9f; }
+:root[data-theme="dark"] .hc-error { background: #3d1a10; color: #fdba9f; }
+:root[data-theme="dark"] .hc-btn-danger { background: #c2410c; border-color: #c2410c; }
