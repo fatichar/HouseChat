@@ -114,6 +114,12 @@ h1:focus { outline: none; }
 .hc-frame:has(.hc-shell) { height: 100dvh; }
 .hc-sample { flex: none; background: var(--hc-note-bg); color: var(--hc-note-fg); font-size: 12px; padding: 4px 16px; text-align: center; }
 .hc-foot { color: var(--hc-muted); font-size: 12px; padding-bottom: 32px; }
+.hc-foot a { text-decoration: underline; }
+.hc-legal h1 { font-size: 22px; margin: 8px 0 4px; }
+.hc-legal h2 { font-size: 16px; margin: 22px 0 6px; }
+.hc-legal p, .hc-legal li { font-size: 14.5px; }
+.hc-legal ul { margin: 6px 0 12px; padding-left: 1.2rem; }
+.hc-legal a { color: var(--hc-accent-ink); }
 
 /* Feed top bar */
 .hc-bar { background: var(--hc-surface); border-bottom: 1px solid var(--hc-border); position: sticky; top: 0; z-index: 10; }
