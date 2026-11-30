@@ -32,7 +32,13 @@ public sealed class MembershipService(HouseChatDb db, ICurrentUser me, IPostingP
         if (await me.GetUserIdAsync() is not { } uid) return [];
         if (!await db.Places.VisibleTo(db, uid).AnyAsync(p => p.Id == projectId && p.Kind == PlaceKind.Project && p.MergedIntoId == null, ct)) return [];
         var rows = await db.ProjectUnits.AsNoTracking().Where(u => u.ProjectId == projectId)
-            .Select(u => new { u.Id, u.Tower, u.UnitNoPrivate, u.Floor, u.Config, Mine = db.UnitClaims.Any(c => c.UnitId == u.Id && c.UserId == uid && c.Status != ClaimStatus.Declined) })
+            .Select(u => new
+            {
+                u.Id, u.Tower, u.UnitNoPrivate, u.Floor, u.Config,
+                // Your own claim, or the flat you gave as a tenant: both preselect in the picker.
+                Mine = db.UnitClaims.Any(c => c.UnitId == u.Id && c.UserId == uid && c.Status != ClaimStatus.Declined)
+                       || db.Memberships.Any(m => m.UserId == uid && m.UnitId == u.Id),
+            })
             .ToListAsync(ct);
         return rows
             .OrderBy(r => r.Tower ?? "", StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Floor ?? int.MaxValue).ThenBy(r => r.UnitNoPrivate, StringComparer.OrdinalIgnoreCase)
@@ -44,8 +50,8 @@ public sealed class MembershipService(HouseChatDb db, ICurrentUser me, IPostingP
     {
         if (await me.GetUserIdAsync() is not { } uid) return WriteResults.Fail<JoinResult>(Gate.SignIn);
         if (!Enum.IsDefined(role)) return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "Pick how you are connected.");
-        if (unitId is not null && role != MembershipRole.Buyer)
-            return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "Only existing buyers give their flat.");
+        if (unitId is not null && !GivesFlat(role))
+            return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "Only existing buyers and tenants give their flat.");
 
         return await WithRetryAsync(async () =>
         {
@@ -65,8 +71,9 @@ public sealed class MembershipService(HouseChatDb db, ICurrentUser me, IPostingP
             }
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            db.Memberships.Add(new Membership { UserId = uid, PlaceId = placeId, Role = role });
-            var result = unit is null ? new JoinResult(role, false, false, null, false) : await ClaimAsync(uid, place, unit, role, ct);
+            // A tenant's flat is kept on the membership; only an existing buyer's makes a claim.
+            db.Memberships.Add(new Membership { UserId = uid, PlaceId = placeId, Role = role, UnitId = role == MembershipRole.Tenant ? unit?.Id : null });
+            var result = unit is null || role != MembershipRole.Buyer ? new JoinResult(role, false, false, null, false) : await ClaimAsync(uid, place, unit, role, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return WriteResults.Success(result);
@@ -99,17 +106,50 @@ public sealed class MembershipService(HouseChatDb db, ICurrentUser me, IPostingP
         });
     }
 
-    public async Task<WriteResult> ChangeRoleAsync(long placeId, MembershipRole role, CancellationToken ct = default)
+    public async Task<WriteResult<JoinResult>> ChangeRoleAsync(long placeId, MembershipRole role, long? unitId = null, CancellationToken ct = default)
     {
-        if (await me.GetUserIdAsync() is not { } uid) return Gate.SignIn;
-        if (!Enum.IsDefined(role)) return new(WriteStatus.Invalid, "Pick how you are connected.");
-        Gate.Fresh(db);
-        var membership = await Gate.MembershipAsync(db, uid, placeId, ct);
-        if (membership is null) return Gate.NeedMembership;
-        membership.Role = role;
-        await db.SaveChangesAsync(ct);
-        return WriteResults.Ok;
+        if (await me.GetUserIdAsync() is not { } uid) return WriteResults.Fail<JoinResult>(Gate.SignIn);
+        if (!Enum.IsDefined(role)) return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "Pick how you are connected.");
+        if (unitId is not null && !GivesFlat(role))
+            return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "Only existing buyers and tenants give their flat.");
+
+        return await WithRetryAsync(async () =>
+        {
+            Gate.Fresh(db);
+            var membership = await Gate.MembershipAsync(db, uid, placeId, ct);
+            if (membership is null) return WriteResults.Fail<JoinResult>(Gate.NeedMembership);
+
+            ProjectUnit? unit = null;
+            if (unitId is { } wanted)
+            {
+                var place = await Gate.PlaceAsync(db, uid, placeId, ct);
+                if (place is null) return WriteResults.Fail<JoinResult>(Gate.Missing);
+                if (place.Kind != PlaceKind.Project) return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "A flat is given on the project page.");
+                unit = await db.ProjectUnits.FirstOrDefaultAsync(u => u.Id == wanted && u.ProjectId == placeId, ct);
+                if (unit is null) return WriteResults.Fail<JoinResult>(WriteStatus.Invalid, "That flat isn't on this project's list.");
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            membership.Role = role;
+            // Leaving the tenant role clears the tenant's flat. Leaving the existing-buyer role does not touch claims: the flat
+            // is still theirs (as with leaving a project), so its home page and their access to it stay.
+            if (role != MembershipRole.Tenant) membership.UnitId = null;
+            else if (unit is not null) membership.UnitId = unit.Id;
+
+            var result = new JoinResult(role, false, false, null, false);
+            if (unit is not null && role == MembershipRole.Buyer)
+            {
+                var project = await Gate.PlaceAsync(db, uid, placeId, ct);
+                result = await ClaimAsync(uid, project!, unit, role, ct);
+            }
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return WriteResults.Success(result);
+        });
     }
+
+    /// <summary>Existing buyers (a claim) and tenants / residents (a private note on their membership) give the flat they live in.</summary>
+    private static bool GivesFlat(MembershipRole role) => role is MembershipRole.Buyer or MembershipRole.Tenant;
 
     public async Task<WriteResult> LeaveAsync(long placeId, CancellationToken ct = default)
     {

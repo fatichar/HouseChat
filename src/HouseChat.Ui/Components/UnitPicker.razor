@@ -52,7 +52,14 @@
         </div>
         <p class="hc-lock">
             <span aria-hidden="true">🔒</span>
-            Never shown. Your page will read “@(Value is { } v ? HouseChat.Domain.Place.UnitLabel(v.Tower, v.Floor, v.Config) : "Tower C · floor 12 · 3 BHK")”.
+            @if (Kept)
+            {
+                <text>Never shown on any page. Only you see it, on your profile.</text>
+            }
+            else
+            {
+                <text>Never shown. Your page will read “@(Value is { } v ? HouseChat.Domain.Place.UnitLabel(v.Tower, v.Floor, v.Config) : "Tower C · floor 12 · 3 BHK")”.</text>
+            }
         </p>
     }
 </fieldset>
@@ -64,6 +71,8 @@
     [Parameter, EditorRequired] public IReadOnlyList<UnitChoice> Choices { get; set; } = [];
     [Parameter] public UnitChoice? Value { get; set; }
     [Parameter] public EventCallback<UnitChoice?> ValueChanged { get; set; }
+    /// <summary>A tenant's flat: kept privately on their membership, so there is no home page to describe.</summary>
+    [Parameter] public bool Kept { get; set; }
 
     private readonly string _listId = "flats-" + Guid.NewGuid().ToString("N")[..8];
     private List<string?> _towers = [null];
@@ -77,6 +86,8 @@
         if (_towers.Count == 0) _towers = [null];
         // One tower (or none named): go straight to the flats.
         if (_tower is null && _towers.Count == 1) SetTower(_towers[0] ?? NoTower);
+        // A preselected flat (the one you already gave) opens on its own tower.
+        else if (_tower is null && Value is { } preset) { SetTower(preset.Tower ?? NoTower); _typed = preset.FlatNo; }
     }
 
     private static string TowerLabel(string t) => t.StartsWith("tower", StringComparison.OrdinalIgnoreCase) || t.StartsWith("wing", StringComparison.OrdinalIgnoreCase) ? t : $"Tower {t}";

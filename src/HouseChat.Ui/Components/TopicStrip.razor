@@ -1,14 +1,15 @@
-@* The strip of chips over a topic chat or the Board: Board first, then the topics. Switching replaces the history entry,
-   so one back leaves the section. *@
-<nav class="hc-chips hc-chips-scroll hc-strip" aria-label="Topics">
+@* The tab bar over a topic chat or the Board: Board first, then the topics. They are links, so the open one carries
+   aria-current. Switching replaces the history entry, so one back leaves the section. On a narrow screen housechat.js
+   scrolls the bar to the open tab. *@
+<nav class="hc-strip" aria-label="Topics">
     @if (Place.Kind == PlaceKind.Project)
     {
-        <a class="hc-chip @(Current == "board" ? "on" : "")" href="@Fmt.BoardUrl(Place.Slug)" data-replace
+        <a class="hc-tab" href="@Fmt.BoardUrl(Place.Slug)" data-replace
            aria-current="@(Current == "board" ? "page" : null)">Board</a>
     }
     @foreach (var t in Place.Threads)
     {
-        <a class="hc-chip @(t.Key == Current ? "on" : "")" href="@Fmt.TopicUrl(Place.Slug, t.Key)" data-replace
+        <a class="hc-tab" href="@Fmt.TopicUrl(Place.Slug, t.Key)" data-replace
            aria-current="@(t.Key == Current ? "page" : null)">@t.Title</a>
     }
 </nav>

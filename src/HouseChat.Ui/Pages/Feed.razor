@@ -38,22 +38,26 @@
     <button type="submit">Search</button>
 </form>
 
-<nav class="hc-chips" aria-label="Status">
-    @foreach (var (status, label) in Statuses)
-    {
-        <a class="hc-chip @(status == _status ? "on" : "")" href="@Url(status: status)" aria-current="@(status == _status ? "page" : null)">@label</a>
-    }
-</nav>
-
-@if (_page is not null && _page.Localities.Count > 1)
+@* The stage and locality chips are switched off for now (ShowFilters). The filtering itself still works, so an old ?s= or ?l= link keeps its results. *@
+@if (ShowFilters)
 {
-    <nav class="hc-chips hc-chips-quiet" aria-label="Locality">
-        <a class="hc-chip @(string.IsNullOrEmpty(L) ? "on" : "")" href="@Url(l: "")">All of @_city</a>
-        @foreach (var loc in _page.Localities)
+    <nav class="hc-chips" aria-label="Status">
+        @foreach (var (status, label) in Statuses)
         {
-            <a class="hc-chip @(loc.Slug == L ? "on" : "")" href="@Url(l: loc.Slug)">@loc.Name <span class="hc-n">@loc.Places</span></a>
+            <a class="hc-chip @(status == _status ? "on" : "")" href="@Url(status: status)" aria-current="@(status == _status ? "page" : null)">@label</a>
         }
     </nav>
+
+    @if (_page is not null && _page.Localities.Count > 1)
+    {
+        <nav class="hc-chips hc-chips-quiet" aria-label="Locality">
+            <a class="hc-chip @(string.IsNullOrEmpty(L) ? "on" : "")" href="@Url(l: "")">All of @_city</a>
+            @foreach (var loc in _page.Localities)
+            {
+                <a class="hc-chip @(loc.Slug == L ? "on" : "")" href="@Url(l: loc.Slug)">@loc.Name <span class="hc-n">@loc.Places</span></a>
+            }
+        </nav>
+    }
 }
 
 @if (_page is null)
@@ -119,6 +123,9 @@ else
 </footer>
 
 @code {
+    /// <summary>Show the stage and locality chips under the search box. Off for now; set to true to bring them back.</summary>
+    private static readonly bool ShowFilters = false;
+
     private static readonly (StatusFilter Status, string Label)[] Statuses =
     [
         (StatusFilter.Any, "Any stage"),

@@ -72,11 +72,18 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
     {
         await using var db = fx.NewDb();
         var n = Interlocked.Increment(ref _seq);
-        var user = new User { FirebaseUid = $"test:write-{n}-{Guid.NewGuid():N}", Handle = $"w{n}{Guid.NewGuid():N}"[..20], DisplayName = name ?? $"Member {n}" };
+        var user = new User { FirebaseUid = $"test:write-{n}-{Guid.NewGuid():N}", Handle = LetterHandle(), DisplayName = name ?? $"Member {n}" };
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
     }
+
+    /// <summary>
+    /// A unique handle with no digits, so the flat-number privacy checks (which search serialised models for numbers
+    /// like "1403") can't be tripped by a random handle that happens to contain one.
+    /// </summary>
+    private static string LetterHandle() =>
+        "w" + string.Concat(Guid.NewGuid().ToString("N").Select(c => char.IsDigit(c) ? (char)('g' + (c - '0')) : c))[..19];
 
     private sealed record World(long ProjectId, string Slug, string Other, long OtherProjectId);
 
@@ -536,11 +543,11 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
     }
 
     [Fact]
-    public async Task Only_an_existing_buyer_may_give_a_unit()
+    public async Task Only_existing_buyers_and_tenants_may_give_a_unit()
     {
         var w = await NewWorldAsync();
         var unitId = await UnitAsync(w.ProjectId, "1101");
-        foreach (var role in new[] { MembershipRole.Prospect, MembershipRole.Tenant, MembershipRole.BuilderRep, MembershipRole.Finance, MembershipRole.Broker })
+        foreach (var role in new[] { MembershipRole.Prospect, MembershipRole.BuilderRep, MembershipRole.Finance, MembershipRole.Broker })
         {
             var user = await NewUserAsync();
             using var a = As(user);
@@ -549,7 +556,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
             Assert.False(await a.Db.Memberships.AnyAsync(m => m.UserId == user.Id));
         }
 
-        // Adding a flat later is for buyers too.
+        // Adding a flat later (a claim) is for existing buyers only; a tenant's flat is given when joining or changing role.
         var tenant = await MemberAsync(w.ProjectId, MembershipRole.Tenant);
         using var t = As(tenant);
         Assert.Equal(WriteStatus.Forbidden, (await t.Members.AddUnitAsync(w.ProjectId, unitId)).Status);

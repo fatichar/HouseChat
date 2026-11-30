@@ -263,7 +263,21 @@ h1:focus { outline: none; }
 .hc-icon-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--hc-fg); }
 .hc-icon-btn:hover { background: var(--hc-tint); }
 .hc-cbar.hc-band { border-bottom-color: transparent; }
-.hc-strip { flex: none; border-bottom: 1px solid var(--hc-border); padding: 8px 12px; background: var(--hc-surface); }
+/* Topic tabs: plain labels in a scrollable row, an accent underline on the open one, a hairline under the whole bar. */
+.hc-strip {
+    position: relative; flex: none; display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; padding: 0 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+    border-bottom: 1px solid var(--hc-border); background: var(--hc-surface);
+}
+.hc-strip::-webkit-scrollbar { display: none; }
+.hc-tab {
+    flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; position: relative; white-space: nowrap;
+    font-size: 14px; font-weight: 500; color: var(--hc-muted); text-decoration: none;
+}
+.hc-tab::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: transparent; }
+.hc-tab:hover { color: var(--hc-fg); }
+.hc-tab[aria-current="page"] { color: var(--hc-fg); font-weight: 650; }
+.hc-tab[aria-current="page"]::after { background: var(--hc-accent); }
+.hc-tab:focus-visible { outline: 2px solid var(--hc-accent); outline-offset: -3px; border-radius: 8px; }
 
 /* Photo carousel */
 .hc-carousel { position: relative; background: #111; }
@@ -453,11 +467,18 @@ h1:focus { outline: none; }
 .hc-signin-card { max-width: 26rem; margin: 40px auto; padding: 24px; background: var(--hc-surface); border: 1px solid var(--hc-border); border-radius: 16px; text-align: center; }
 .hc-signin-card h1 { font-size: 22px; margin: 0 0 6px; }
 .hc-google-btn {
-    display: inline-flex; align-items: center; gap: 10px; margin: 14px 0 6px; padding: 10px 18px; border-radius: 999px;
-    border: 1px solid var(--hc-border); background: var(--hc-surface); color: var(--hc-fg); font: inherit; font-weight: 600; cursor: pointer;
+    /* Sign in with Google, light theme: fixed colours on purpose, they are Google's, not the site's tokens. */
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; height: 40px; margin: 14px 0 6px;
+    padding: 0 12px; border-radius: 999px; border: 1px solid #747775; background: #fff; color: #1f1f1f; cursor: pointer;
+    font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; font-size: 14px; line-height: 20px; letter-spacing: .25px;
+    white-space: nowrap; transition: background-color .15s;
 }
-.hc-google-btn:hover { background: var(--hc-tint); }
-.hc-google-btn:disabled { opacity: .6; cursor: progress; }
+.hc-google-btn svg { flex: none; width: 20px; height: 20px; }
+.hc-google-btn:hover { background-image: linear-gradient(rgba(48, 48, 48, .08), rgba(48, 48, 48, .08)); }
+.hc-google-btn:focus-visible { outline: 2px solid #1f1f1f; outline-offset: 2px; background-image: linear-gradient(rgba(48, 48, 48, .12), rgba(48, 48, 48, .12)); }
+.hc-google-btn:active { background-image: linear-gradient(rgba(48, 48, 48, .12), rgba(48, 48, 48, .12)); }
+.hc-google-btn:disabled { background: rgba(255, 255, 255, .38); border-color: rgba(31, 31, 31, .12); color: rgba(31, 31, 31, .38); cursor: progress; background-image: none; }
+.hc-google-btn:disabled svg { opacity: .38; }
 .hc-signin-error { color: #b42318; font-size: 13px; }
 .hc-dev-signin { margin-top: 18px; font-size: 13px; color: var(--hc-muted); }
 
@@ -726,7 +747,12 @@ textarea.hc-input { resize: vertical; }
 .hc-mypage-acts select { width: auto; font-size: 13px; padding: 4px 8px; }
 .hc-account-handle { text-decoration: none; }
 .hc-account-handle:hover { text-decoration: underline; color: var(--hc-fg); }
-.hc-account-signin { font-size: 14px; font-weight: 600; color: var(--hc-accent-ink); text-decoration: none; }
+.hc-account-signin {
+    display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hc-accent);
+    background: var(--hc-accent); color: var(--hc-on-accent); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.hc-account-signin:hover { background: var(--hc-accent-ink); border-color: var(--hc-accent-ink); color: var(--hc-surface); }
+.hc-account-signin:focus-visible { outline: 2px solid var(--hc-accent-ink); outline-offset: 2px; }
 
 /* Requests to join a flat, shown to its owners */
 .hc-requests { padding: 9px 14px; font-size: 13.5px; border-bottom: 1px solid var(--hc-border); }

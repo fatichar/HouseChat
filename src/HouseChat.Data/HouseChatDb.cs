@@ -180,6 +180,8 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasIndex(x => x.PlaceId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            // A tenant's own flat, kept private; losing the flat from the list just clears it.
+            e.HasOne<ProjectUnit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<ProjectUnit>(e =>

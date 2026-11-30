@@ -111,7 +111,7 @@ else
                         {
                             <label class="hc-inline hc-small">
                                 <span class="hc-muted">Role</span>
-                                <select class="hc-input" value="@current" @onchange="e => ChangeRole(p, e)" aria-label="Your role on @p.Title">
+                                <select class="hc-input" @key="(p.PlaceId, _selectGen)" value="@current" @onchange="e => ChangeRole(p, e)" aria-label="Your role on @p.Title">
                                     @foreach (var r in Roles.All)
                                     {
                                         <option value="@r">@Fmt.Role(r)</option>
@@ -176,6 +176,33 @@ else
     </Sheet>
 }
 
+@if (_roleFor is { } changing && _newRole is { } newRole)
+{
+    @* Existing buyer or tenant / resident on a project that lists flats: ask for the flat before the role is saved. *@
+    <Sheet Title="Your flat" OnClose="CancelRole">
+        <p class="hc-hint">@changing.Title · @Fmt.Role(newRole).ToLowerInvariant()</p>
+        @if (_roleUnits is null)
+        {
+            <p class="hc-hint">Loading units…</p>
+        }
+        else
+        {
+            <UnitPicker Choices="_roleUnits" @bind-Value="_roleUnit" Kept="@(newRole == MembershipRole.Tenant)" />
+            @if (_roleUnit is null)
+            {
+                <p class="hc-hint">@(newRole == MembershipRole.Buyer ? "Not ready to pick it? You can add your unit later." : "You can skip this.")</p>
+            }
+        }
+        @if (_roleError is not null)
+        {
+            <p class="hc-error" role="alert">@_roleError</p>
+        }
+        <div class="hc-sheet-actions">
+            <button type="button" class="hc-btn" disabled="@(_roleUnits is null || _busy)" @onclick="ConfirmRole">@(_busy ? "Saving…" : "Change role")</button>
+        </div>
+    </Sheet>
+}
+
 @code {
     private bool _loaded;
     private ProfileView? _profile;
@@ -195,6 +222,13 @@ else
     private IReadOnlyList<MyPendingClaim> _pending = [];
     private IReadOnlyList<ClaimRequest> _requests = [];
     private string? _claimMsg;
+
+    private MyPage? _roleFor;
+    private MembershipRole? _newRole;
+    private IReadOnlyList<UnitChoice>? _roleUnits;
+    private UnitChoice? _roleUnit;
+    private string? _roleError;
+    private int _selectGen; // bumping it resets a role dropdown whose change was cancelled
 
     protected override async Task OnInitializedAsync()
     {
@@ -246,10 +280,66 @@ else
 
     private Task Publish(MyPage p) => RowAsync(p, () => Homes.PublishAsync(p.PlaceId), "Published. Anyone can read it now.");
 
-    private Task ChangeRole(MyPage p, ChangeEventArgs e) =>
-        Enum.TryParse<MembershipRole>(e.Value as string, out var role)
-            ? RowAsync(p, () => Members.ChangeRoleAsync(p.PlaceId, role), $"You're now shown as {Fmt.Role(role).ToLowerInvariant()}.")
-            : Task.CompletedTask;
+    private async Task ChangeRole(MyPage p, ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<MembershipRole>(e.Value as string, out var role) || role == p.Role) return;
+        // A project with a unit list asks for the flat first, for existing buyers and for tenants / residents.
+        if (p.Kind == PlaceKind.Project && role is MembershipRole.Buyer or MembershipRole.Tenant)
+        {
+            var units = await Calls.RunAsync(() => Members.GetUnitChoicesAsync(p.PlaceId));
+            if (units.Count > 0)
+            {
+                _roleFor = p;
+                _newRole = role;
+                _roleError = null;
+                _roleUnits = units;
+                _roleUnit = units.FirstOrDefault(u => u.Mine); // the flat you already gave: no need to pick it again
+                return;
+            }
+        }
+        await SaveRole(p, role, null);
+    }
+
+    private void CancelRole()
+    {
+        _roleFor = null;
+        _newRole = null;
+        _selectGen++;
+    }
+
+    private async Task ConfirmRole()
+    {
+        if (_roleFor is not { } p || _newRole is not { } role) return;
+        _busy = true;
+        _roleError = null;
+        var unit = _roleUnit;
+        var result = await Calls.RunAsync(() => Members.ChangeRoleAsync(p.PlaceId, role, unit?.UnitId));
+        _busy = false;
+        if (!result.Ok || result.Value is null)
+        {
+            _roleError = result.Error ?? "That didn't work. Try again.";
+            return;
+        }
+        _roleFor = null;
+        _newRole = null;
+        await Load();
+        _rowMsg[p.PlaceId] = (true, RoleDone(role));
+        if (role == MembershipRole.Buyer && unit is not null)
+            _added = new JoinOutcome(result.Value, HouseChat.Domain.Place.UnitLabel(unit.Tower, unit.Floor, unit.Config));
+    }
+
+    private async Task SaveRole(MyPage p, MembershipRole role, long? unitId)
+    {
+        _busy = true;
+        _rowMsg.Remove(p.PlaceId);
+        var result = await Calls.RunAsync(() => Members.ChangeRoleAsync(p.PlaceId, role, unitId));
+        _busy = false;
+        await Load();
+        _selectGen++;
+        _rowMsg[p.PlaceId] = result.Ok ? (true, RoleDone(role)) : (false, result.Error ?? "That didn't work. Try again.");
+    }
+
+    private static string RoleDone(MembershipRole role) => $"You're now shown as {Fmt.Role(role).ToLowerInvariant()}.";
 
     private async Task Leave(MyPage p)
     {

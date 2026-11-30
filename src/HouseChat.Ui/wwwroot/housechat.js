@@ -82,6 +82,26 @@
     //    negative above it. The chat asks whether the reader is at the bottom before adding a message, and hears when
     //    they scroll back down so it can hide its "New messages" pill.
     var watched = new WeakMap();
+    // Topic tabs: scroll the bar (not the page) so the open tab is fully visible. Runs on load, after enhanced navigation,
+    // and shortly after a tab is tapped (the router swaps the page in a moment later).
+    function revealTab() {
+        var bar = document.querySelector('.hc-strip');
+        var tab = bar && bar.querySelector('[aria-current="page"]');
+        if (!tab) return;
+        var left = tab.offsetLeft - 16, right = tab.offsetLeft + tab.offsetWidth + 16;
+        if (left < bar.scrollLeft) bar.scrollLeft = Math.max(0, left);
+        else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth;
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revealTab); else revealTab();
+    window.addEventListener('load', revealTab);
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.hc-tab')) { setTimeout(revealTab, 80); setTimeout(revealTab, 400); }
+    });
+    var waitBlazor = setInterval(function () {
+        if (window.Blazor && Blazor.addEventListener) { clearInterval(waitBlazor); Blazor.addEventListener('enhancedload', revealTab); }
+    }, 200);
+    setTimeout(function () { clearInterval(waitBlazor); }, 10000);
+
     window.hcChat = {
         atBottom: function (el) { return !el || Math.abs(el.scrollTop) < 48; },
         toBottom: function (el) { if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); },

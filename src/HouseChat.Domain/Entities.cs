@@ -117,6 +117,11 @@ public class Membership
     public long UserId { get; set; }
     public long PlaceId { get; set; }
     public MembershipRole Role { get; set; }
+    /// <summary>
+    /// A tenant / resident's flat on this project, recorded privately. It is not a claim: no home page, no access to the owners'
+    /// private page, notes or photos, no approval. Null for every other role and when the tenant gave none. Never shown.
+    /// </summary>
+    public long? UnitId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

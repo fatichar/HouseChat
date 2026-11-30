@@ -31,7 +31,8 @@ public interface IProfileService
 /// with the same role.</para>
 /// <para>Leaving a project does not remove flat claims or home page memberships: the flat is still yours, and you can rejoin
 /// without picking it again. Leaving the home page is separate and only stops you posting there. Changing your role on one
-/// page does not change your role elsewhere.</para>
+/// page does not change your role elsewhere. A tenant / resident may also give their flat: it is stored on their membership,
+/// is not a claim, and never shown.</para>
 /// </summary>
 public interface IMembershipService
 {
@@ -40,10 +41,18 @@ public interface IMembershipService
     /// <summary>The project's unit list for the join sheet's picker (empty when signed out or the project has none).</summary>
     Task<IReadOnlyList<UnitChoice>> GetUnitChoicesAsync(long projectId, CancellationToken ct = default);
 
-    /// <summary>Join with a role, giving a flat when you are an existing buyer (a unit of that project, from <see cref="GetUnitChoicesAsync"/>).</summary>
+    /// <summary>
+    /// Join with a role, giving a flat when you are an existing buyer (a claim) or a tenant / resident (kept privately on your
+    /// membership, no claim and no access to anyone's home page). The flat is a unit of that project, from <see cref="GetUnitChoicesAsync"/>.
+    /// </summary>
     Task<WriteResult<JoinResult>> JoinAsync(long placeId, MembershipRole role, long? unitId = null, CancellationToken ct = default);
 
-    Task<WriteResult> ChangeRoleAsync(long placeId, MembershipRole role, CancellationToken ct = default);
+    /// <summary>
+    /// Changes your role on a page. Give <paramref name="unitId"/> when the new role is existing buyer (claims it, with the home page,
+    /// exactly as joining does) or tenant / resident (recorded privately). Switching away from tenant clears the tenant's flat;
+    /// switching away from existing buyer keeps their claims.
+    /// </summary>
+    Task<WriteResult<JoinResult>> ChangeRoleAsync(long placeId, MembershipRole role, long? unitId = null, CancellationToken ct = default);
 
     Task<WriteResult> LeaveAsync(long placeId, CancellationToken ct = default);
 

@@ -16,7 +16,7 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130115346_M25TopicsPolicyPetitions";
+    public override string LastMigrationId => "20261130163010_TenantUnit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -276,11 +276,18 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("role");
 
+                b.Property<long?>("UnitId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_id");
+
                 b.HasKey("UserId", "PlaceId")
                     .HasName("pk_memberships");
 
                 b.HasIndex("PlaceId")
                     .HasDatabaseName("ix_memberships_place_id");
+
+                b.HasIndex("UnitId")
+                    .HasDatabaseName("ix_memberships_unit_id");
 
                 b.ToTable("memberships");
             });
@@ -1524,6 +1531,12 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_memberships_places_place_id");
+
+                b.HasOne("HouseChat.Domain.ProjectUnit", null)
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_memberships_project_units_unit_id");
 
                 b.HasOne("HouseChat.Domain.User", null)
                     .WithMany()
