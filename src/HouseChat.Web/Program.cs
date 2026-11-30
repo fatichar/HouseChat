@@ -22,6 +22,7 @@ builder.Services.AddHouseChatData(cs);
 builder.Services.AddScoped<IFeedService, FeedService>();
 builder.Services.AddScoped<IPlaceService, PlaceService>();
 builder.Services.AddScoped<IBuilderService, BuilderService>();
+builder.Services.AddScoped<PollService>();
 var seedFiles = builder.Configuration.GetSection("Seed:Files").Get<string[]>() ?? [];
 builder.Services.AddSingleton(new SiteInfo { SampleData = builder.Configuration.GetValue<bool>("Seed:IsSample") });
 

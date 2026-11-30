@@ -43,6 +43,10 @@
                     </div>
                     <MessagePhotos Photos="m.Photos" />
                     <p class="hc-text">@m.Body</p>
+                    @if (m.Poll is { } poll)
+                    {
+                        <PollBlock Poll="poll" Key="m.Id" />
+                    }
                     <div class="hc-meta">
                         @if (m.Kind == PostKind.Deal) { <span class="hc-deal">@m.Joined in</span> }
                         @if (m.Helpful > 0) { <span>Helpful @m.Helpful</span> }

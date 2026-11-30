@@ -164,6 +164,39 @@ public class Post
     public DateTimeOffset? DeletedAt { get; set; }
     /// <summary>Photos attached to the message (site progress, a leak, a defect). Shown in the bubble.</summary>
     public List<PostPhoto> Photos { get; } = [];
+    /// <summary>Set for a poll message (Kind = Poll). The body is the question.</summary>
+    public Poll? Poll { get; set; }
+}
+
+/// <summary>
+/// A poll attached to a chat message. Single-choice polls show radio buttons, multi-choice polls show
+/// checkboxes. Each person has at most one set of choices (PollVote rows); changing a vote replaces it.
+/// </summary>
+public class Poll
+{
+    public long PostId { get; set; }
+    public bool AllowMultiple { get; set; }
+    /// <summary>When voting stops. Null means open until someone closes it.</summary>
+    public DateTimeOffset? ClosesAt { get; set; }
+    /// <summary>Show the tallies before someone has voted. Otherwise they appear after voting or once closed.</summary>
+    public bool ShowResultsBeforeVote { get; set; }
+    public List<PollOption> Options { get; } = [];
+}
+
+public class PollOption
+{
+    public long Id { get; set; }
+    public long PollId { get; set; }
+    public required string Text { get; set; }
+    public int Sort { get; set; }
+}
+
+public class PollVote
+{
+    public long PollId { get; set; }
+    public long OptionId { get; set; }
+    public long UserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public class PostPhoto

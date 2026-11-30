@@ -173,7 +173,21 @@ public sealed record ChatMessage(
     int Helpful,
     int Joined,
     PostSnippet? Quote,
-    IReadOnlyList<PhotoView>? Photos = null);
+    IReadOnlyList<PhotoView>? Photos = null,
+    PollView? Poll = null);
+
+/// <summary>
+/// A poll in a chat message. Tallies are null when the poll hides them (before voting, unless the poll shows them).
+/// The UI draws radio buttons when <see cref="AllowMultiple"/> is false, checkboxes when it is true.
+/// </summary>
+public sealed record PollView(
+    bool AllowMultiple,
+    DateTimeOffset? ClosesAt,
+    bool Closed,
+    IReadOnlyList<PollOptionView> Options,
+    int? TotalVotes);
+
+public sealed record PollOptionView(long Id, string Text, int? Votes);
 
 public sealed record UnitSummary(string Slug, string Title, string? Tower, int PostCount, int ReviewCount);
 

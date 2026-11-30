@@ -158,10 +158,41 @@ public sealed class PlaceService(HouseChatDb db) : IPlaceService
         PostSnippet? Quote(Post p) => p.ParentId is { } pid && byId.TryGetValue(pid, out var parent)
             ? new PostSnippet(ctx.Author(parent.UserId).Handle, parent.DeletedAt is null ? Snip(parent.Body, 90) : "Deleted message", parent.CreatedAt)
             : null;
+        var polls = await LoadPollsAsync(newest.Where(p => p.Kind == PostKind.Poll).Select(p => p.Id).ToList(), DateTimeOffset.UtcNow, ct);
 
         return newest.Select(p => new ChatMessage(
             p.Id, p.Kind, p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null, ctx.Author(p.UserId),
-            ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p), ctx.PhotosOf(p.Id))).ToList();
+            ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p), ctx.PhotosOf(p.Id),
+            polls.GetValueOrDefault(p.Id))).ToList();
+    }
+
+    /// <summary>
+    /// Polls for a set of messages, keyed by post id. Tallies are left out (null) until the poll shows them:
+    /// when it shows results before voting, or once it has closed.
+    /// </summary>
+    private async Task<Dictionary<long, PollView>> LoadPollsAsync(List<long> postIds, DateTimeOffset now, CancellationToken ct)
+    {
+        if (postIds.Count == 0) return [];
+        var polls = await db.Polls.AsNoTracking().Where(p => postIds.Contains(p.PostId))
+            .Include(p => p.Options)
+            .ToListAsync(ct);
+        var optionIds = polls.SelectMany(p => p.Options).Select(o => o.Id).ToList();
+        var votes = optionIds.Count == 0
+            ? new Dictionary<long, int>()
+            : await db.PollVotes.AsNoTracking().Where(v => optionIds.Contains(v.OptionId))
+                .GroupBy(v => v.OptionId)
+                .Select(g => new { OptionId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.OptionId, x => x.Count, ct);
+
+        return polls.ToDictionary(p => p.PostId, p =>
+        {
+            var closed = p.ClosesAt is { } closes && closes <= now;
+            var show = closed || p.ShowResultsBeforeVote;
+            var options = p.Options.OrderBy(o => o.Sort).ThenBy(o => o.Id)
+                .Select(o => new PollOptionView(o.Id, o.Text, show ? votes.GetValueOrDefault(o.Id) : null))
+                .ToList();
+            return new PollView(p.AllowMultiple, p.ClosesAt, closed, options, show ? options.Sum(o => o.Votes ?? 0) : null);
+        });
     }
 
     public async Task<IReadOnlyList<UnitSummary>> GetUnitsAsync(long projectId, CancellationToken ct = default)

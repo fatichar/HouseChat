@@ -250,6 +250,18 @@
     { "user": "priya", "place": "riverstone/c1203", "kind": "Owner" }
   ],
   "posts": [
+    { "place": "riverstone", "thread": "general", "user": "joseph", "kind": "Poll", "hoursAgo": 3,
+      "body": "Which slot suits a site visit for buyers booked in Tower D?",
+      "poll": {
+        "allowMultiple": false,
+        "showResultsBeforeVote": true,
+        "closesInDays": 5,
+        "options": [
+          { "text": "Saturday morning", "voters": ["anita", "vikram", "devika"] },
+          { "text": "Sunday morning", "voters": ["joseph"] },
+          { "text": "Weekday evening", "voters": ["meera"] }
+        ]
+      } },
     { "place": "riverstone", "thread": "progress", "user": "anita", "kind": "Update", "hoursAgo": 2,
       "photos": [{ "url": "/seed-media/construction-1.svg", "caption": "Slab 14, Tower C" }],
       "body": "Tower C slab 14 cast today. Builder says Tower A goes first for the occupancy certificate.",

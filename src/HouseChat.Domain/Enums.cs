@@ -16,7 +16,7 @@ public enum OfficialKind { Owner, Builder }
 
 public enum OfficialStatus { Pending, Verified, Revoked }
 
-public enum PostKind { Comment, Review, Question, Update, Deal }
+public enum PostKind { Comment, Review, Question, Update, Deal, Poll }
 
 public enum ReactionType { Helpful, Join }
 

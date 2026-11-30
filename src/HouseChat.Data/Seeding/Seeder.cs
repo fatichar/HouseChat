@@ -86,7 +86,25 @@ public sealed class SeedPost
     public List<string> Helpful { get; init; } = [];
     public List<string> Joined { get; init; } = [];
     public List<SeedPhoto> Photos { get; init; } = [];
+    /// <summary>Set for a poll (Kind "Poll"); the body is the question.</summary>
+    public SeedPoll? Poll { get; init; }
     public List<SeedPost> Replies { get; init; } = [];
+}
+
+public sealed class SeedPoll
+{
+    public bool AllowMultiple { get; init; }
+    public bool ShowResultsBeforeVote { get; init; }
+    /// <summary>Days after the post's time when voting closes. Null leaves it open.</summary>
+    public double? ClosesInDays { get; init; }
+    public List<SeedPollOption> Options { get; init; } = [];
+}
+
+public sealed class SeedPollOption
+{
+    public required string Text { get; init; }
+    /// <summary>Handles of the people who chose this option.</summary>
+    public List<string> Voters { get; init; } = [];
 }
 
 public sealed record SeedResult(int Places, int Facts, int Posts, int Photos = 0);
@@ -238,6 +256,7 @@ public static class Seeder
                 newPosts++;
                 newPhotos += root.Photos.Count;
                 AddReactions(root, sp);
+                AddPollVotes(root, sp);
                 foreach (var reply in sp.Replies)
                 {
                     var r = NewPost(reply, thread, place, root.Id);
@@ -253,17 +272,42 @@ public static class Seeder
 
         return new SeedResult(newPlaces, newFacts, newPosts, newPhotos);
 
-        Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId) => new Post
+        Post NewPost(SeedPost sp, DiscussionThread thread, Place place, long? parentId)
         {
-            ThreadId = thread.Id,
-            PlaceId = place.Id,
-            UserId = UserFor(sp.User).Id,
-            ParentId = parentId,
-            Kind = sp.Kind,
-            Body = sp.Body.Trim(),
-            Rating = sp.Rating,
-            CreatedAt = now.AddHours(-sp.HoursAgo),
-        }.WithPhotos(sp.Photos);
+            var post = new Post
+            {
+                ThreadId = thread.Id,
+                PlaceId = place.Id,
+                UserId = UserFor(sp.User).Id,
+                ParentId = parentId,
+                Kind = sp.Kind,
+                Body = sp.Body.Trim(),
+                Rating = sp.Rating,
+                CreatedAt = now.AddHours(-sp.HoursAgo),
+            }.WithPhotos(sp.Photos);
+            if (sp.Poll is { } poll)
+            {
+                post.Poll = new Poll
+                {
+                    AllowMultiple = poll.AllowMultiple,
+                    ShowResultsBeforeVote = poll.ShowResultsBeforeVote,
+                    ClosesAt = poll.ClosesInDays is { } days ? post.CreatedAt.AddDays(days) : null,
+                };
+                for (var i = 0; i < poll.Options.Count; i++)
+                    post.Poll.Options.Add(new PollOption { Text = poll.Options[i].Text.Trim(), Sort = i });
+            }
+            return post;
+        }
+
+        // Votes need the option ids, so they are written after the poll's post is saved.
+        void AddPollVotes(Post post, SeedPost sp)
+        {
+            if (sp.Poll is null || post.Poll is null) return;
+            var options = post.Poll.Options.OrderBy(o => o.Sort).ToList();
+            for (var i = 0; i < sp.Poll.Options.Count; i++)
+                foreach (var h in sp.Poll.Options[i].Voters)
+                    db.PollVotes.Add(new PollVote { PollId = post.Id, OptionId = options[i].Id, UserId = UserFor(h).Id, CreatedAt = post.CreatedAt });
+        }
 
         // Pages seeded before posts could carry photos: attach the photos to the matching seeded post.
         async Task<int> BackfillPostPhotosAsync(Place place, IEnumerable<SeedPost> posts)

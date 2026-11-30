@@ -16,7 +16,7 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129195455_ProjectRegistrations";
+    public override string LastMigrationId => "20261130073832_Polls";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -585,6 +585,92 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.ToTable("place_photos");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.Poll", b =>
+            {
+                b.Property<long>("PostId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("post_id");
+
+                b.Property<bool>("AllowMultiple")
+                    .HasColumnType("boolean")
+                    .HasColumnName("allow_multiple");
+
+                b.Property<DateTimeOffset?>("ClosesAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closes_at");
+
+                b.Property<bool>("ShowResultsBeforeVote")
+                    .HasColumnType("boolean")
+                    .HasColumnName("show_results_before_vote");
+
+                b.HasKey("PostId")
+                    .HasName("pk_polls");
+
+                b.ToTable("polls");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PollOption", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("PollId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("poll_id");
+
+                b.Property<int>("Sort")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("text");
+
+                b.HasKey("Id")
+                    .HasName("pk_poll_options");
+
+                b.HasIndex("PollId", "Sort")
+                    .HasDatabaseName("ix_poll_options_poll_id_sort");
+
+                b.ToTable("poll_options");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PollVote", b =>
+            {
+                b.Property<long>("PollId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("poll_id");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("user_id");
+
+                b.Property<long>("OptionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("option_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("PollId", "UserId", "OptionId")
+                    .HasName("pk_poll_votes");
+
+                b.HasIndex("OptionId")
+                    .HasDatabaseName("ix_poll_votes_option_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_poll_votes_user_id");
+
+                b.ToTable("poll_votes");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Post", b =>
             {
                 var id = b.Property<long>("Id")
@@ -1097,6 +1183,50 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_place_photos_places_place_id");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.Poll", b =>
+            {
+                b.HasOne("HouseChat.Domain.Post", null)
+                    .WithOne("Poll")
+                    .HasForeignKey("HouseChat.Domain.Poll", "PostId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_polls_posts_post_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PollOption", b =>
+            {
+                b.HasOne("HouseChat.Domain.Poll", null)
+                    .WithMany("Options")
+                    .HasForeignKey("PollId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_poll_options_polls_poll_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PollVote", b =>
+            {
+                b.HasOne("HouseChat.Domain.PollOption", null)
+                    .WithMany()
+                    .HasForeignKey("OptionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_poll_votes_poll_options_option_id");
+
+                b.HasOne("HouseChat.Domain.Poll", null)
+                    .WithMany()
+                    .HasForeignKey("PollId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_poll_votes_polls_poll_id");
+
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_poll_votes_users_user_id");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Post", b =>
             {
                 b.HasOne("HouseChat.Domain.Post", null)
@@ -1231,9 +1361,16 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.Navigation("Threads");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.Poll", b =>
+            {
+                b.Navigation("Options");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Post", b =>
             {
                 b.Navigation("Photos");
+
+                b.Navigation("Poll");
             });
 #pragma warning restore 612, 618
     }

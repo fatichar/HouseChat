@@ -19,6 +19,9 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<DiscussionThread> Threads => Set<DiscussionThread>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostPhoto> PostPhotos => Set<PostPhoto>();
+    public DbSet<Poll> Polls => Set<Poll>();
+    public DbSet<PollOption> PollOptions => Set<PollOption>();
+    public DbSet<PollVote> PollVotes => Set<PollVote>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Merge> Merges => Set<Merge>();
@@ -208,6 +211,32 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasIndex(x => new { x.PostId, x.Sort });
             e.Property(x => x.Url).HasMaxLength(500);
             e.Property(x => x.Caption).HasMaxLength(120);
+        });
+
+        b.Entity<Poll>(e =>
+        {
+            e.ToTable("polls");
+            e.HasKey(x => x.PostId);
+            e.HasOne<Post>().WithOne(p => p.Poll).HasForeignKey<Poll>(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Options).WithOne().HasForeignKey(x => x.PollId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PollOption>(e =>
+        {
+            e.ToTable("poll_options");
+            e.HasIndex(x => new { x.PollId, x.Sort });
+            e.Property(x => x.Text).HasMaxLength(120);
+        });
+
+        b.Entity<PollVote>(e =>
+        {
+            e.ToTable("poll_votes");
+            // One row per (poll, person, option): a single-choice poll allows one row per person, enforced in PollService.
+            e.HasKey(x => new { x.PollId, x.UserId, x.OptionId });
+            e.HasIndex(x => x.OptionId);
+            e.HasOne<Poll>().WithMany().HasForeignKey(x => x.PollId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<PollOption>().WithMany().HasForeignKey(x => x.OptionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Reaction>(e =>

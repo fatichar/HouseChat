@@ -516,3 +516,14 @@ h1:focus { outline: none; }
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .hc-admin-error, :root:not([data-theme="light"]) .hc-signin-error { background: #3d1a10; color: #fdba9f; }
 }
+
+/* Polls in chat: one radio or checkbox per option, with a tally bar behind the option. */
+.hc-poll { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.hc-poll-legend { padding: 0; font-size: 12px; color: var(--hc-muted); margin-bottom: 2px; }
+.hc-poll-opt { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0.5px solid var(--hc-border); border-radius: 8px; overflow: hidden; }
+.hc-poll-opt > * { position: relative; }
+.hc-poll-bar { position: absolute !important; left: 0; top: 0; bottom: 0; background: var(--hc-accent-soft); }
+.hc-poll-opt input { accent-color: var(--hc-accent); margin: 0; }
+.hc-poll-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hc-poll-count { font-size: 13px; color: var(--hc-muted); font-variant-numeric: tabular-nums; }
+.hc-poll-meta { margin: 2px 0 0; font-size: 12px; color: var(--hc-muted); }

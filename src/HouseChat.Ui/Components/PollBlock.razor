@@ -1,0 +1,41 @@
+@* A poll inside a chat message: radio buttons when one answer is allowed, checkboxes when several are.
+   Voting opens with sign-in, so the choices are shown disabled until then. *@
+<fieldset class="hc-poll" aria-describedby="poll-meta-@Key">
+    <legend class="hc-poll-legend">@(Poll.AllowMultiple ? "Pick any number" : "Pick one")</legend>
+    @foreach (var o in Poll.Options)
+    {
+        var pct = Poll.TotalVotes is { } total && total > 0 && o.Votes is { } v ? (int)Math.Round(100.0 * v / total) : 0;
+        <label class="hc-poll-opt">
+            @if (o.Votes is not null)
+            {
+                <span class="hc-poll-bar" style="width: @pct%"></span>
+            }
+            <input type="@(Poll.AllowMultiple ? "checkbox" : "radio")" name="poll-@Key" value="@o.Id" disabled />
+            <span class="hc-poll-text">@o.Text</span>
+            @if (o.Votes is { } count)
+            {
+                <span class="hc-poll-count">@pct%</span>
+            }
+        </label>
+    }
+    <p class="hc-poll-meta" id="poll-meta-@Key">@Status</p>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public PollView Poll { get; set; } = default!;
+    /// <summary>The message id; keeps the radio group of one poll apart from another on the same page.</summary>
+    [Parameter, EditorRequired] public long Key { get; set; }
+
+    private string Status
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Poll.TotalVotes is { } total) parts.Add(total == 1 ? "1 vote" : $"{total} votes");
+            if (Poll.Closed) parts.Add("Closed");
+            else if (Poll.ClosesAt is { } closes) parts.Add($"Closes {Fmt.Date(closes)}");
+            if (!Poll.Closed) parts.Add("Sign in to vote");
+            return string.Join(" · ", parts);
+        }
+    }
+}

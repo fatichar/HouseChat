@@ -98,6 +98,7 @@ public static class Fmt
         PostKind.Question => "Question",
         PostKind.Update => "Update",
         PostKind.Deal => "Group deal",
+        PostKind.Poll => "Poll",
         _ => "",
     };
 
