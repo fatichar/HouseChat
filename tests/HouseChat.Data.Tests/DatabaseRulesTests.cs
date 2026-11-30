@@ -1,6 +1,7 @@
 using HouseChat.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using HouseChat.Web.Services;
 using Testcontainers.PostgreSql;
 
 namespace HouseChat.Data.Tests;
@@ -10,12 +11,17 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
+    public string ConnectionString => _pg.GetConnectionString();
+
     public HouseChatDb NewDb()
     {
         var o = new DbContextOptionsBuilder<HouseChatDb>();
         DataServiceCollectionExtensions.Configure(o, _pg.GetConnectionString());
         return new HouseChatDb(o.Options);
     }
+
+    /// <summary>A posting policy that reads this database (each one has its own cache).</summary>
+    public PostingPolicy NewPolicy() => new(NewDb);
 
     public async Task InitializeAsync()
     {
@@ -56,7 +62,7 @@ public class DatabaseRulesTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         await using var db = fx.NewDb();
         var (_, project, _) = await SeedAsync(db);
         var keys = await db.Threads.Where(t => t.PlaceId == project.Id).OrderBy(t => t.Sort).Select(t => t.Key).ToListAsync();
-        Assert.Equal(["general", "progress", "deals", "issues", "reviews"], keys);
+        Assert.Equal(["owners", "house-hunters", "progress", "deals", "issues", "reviews", "residents"], keys);
     }
 
     [Fact]
@@ -98,7 +104,7 @@ public class DatabaseRulesTests(PostgresFixture fx) : IClassFixture<PostgresFixt
     {
         await using var db = fx.NewDb();
         var (_, project, user) = await SeedAsync(db);
-        var general = await db.Threads.SingleAsync(t => t.PlaceId == project.Id && t.Key == "general");
+        var general = await db.Threads.SingleAsync(t => t.PlaceId == project.Id && t.Key == "house-hunters");
         db.Posts.Add(new Post { ThreadId = general.Id, PlaceId = project.Id, UserId = user.Id, Kind = PostKind.Comment, Rating = 5, Body = "x" });
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.CheckViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);

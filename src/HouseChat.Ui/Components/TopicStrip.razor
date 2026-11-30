@@ -1,0 +1,20 @@
+@* The strip of chips over a topic chat or the Board: Board first, then the topics. Switching replaces the history entry,
+   so one back leaves the section. *@
+<nav class="hc-chips hc-chips-scroll hc-strip" aria-label="Topics">
+    @if (Place.Kind == PlaceKind.Project)
+    {
+        <a class="hc-chip @(Current == "board" ? "on" : "")" href="@Fmt.BoardUrl(Place.Slug)" data-replace
+           aria-current="@(Current == "board" ? "page" : null)">Board</a>
+    }
+    @foreach (var t in Place.Threads)
+    {
+        <a class="hc-chip @(t.Key == Current ? "on" : "")" href="@Fmt.TopicUrl(Place.Slug, t.Key)" data-replace
+           aria-current="@(t.Key == Current ? "page" : null)">@t.Title</a>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public PlaceDetail Place { get; set; } = default!;
+    /// <summary>"board" or the current topic key.</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = "";
+}

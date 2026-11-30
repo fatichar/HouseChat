@@ -6,16 +6,25 @@ using Microsoft.EntityFrameworkCore;
 namespace HouseChat.Web.Services;
 
 /// <summary>Joining pages, changing role, leaving, and claiming a flat (which creates its private home page).</summary>
-public sealed class MembershipService(HouseChatDb db, ICurrentUser me) : IMembershipService
+public sealed class MembershipService(HouseChatDb db, ICurrentUser me, IPostingPolicy policy) : IMembershipService
 {
     public async Task<PlaceAccess> GetAccessAsync(long placeId, CancellationToken ct = default)
     {
         if (await me.GetUserIdAsync() is not { } uid) return PlaceAccess.None;
-        var place = await db.Places.VisibleTo(db, uid).AsNoTracking().Where(p => p.Id == placeId).Select(p => new { p.IsPublished }).SingleOrDefaultAsync(ct);
+        var place = await db.Places.VisibleTo(db, uid).AsNoTracking().SingleOrDefaultAsync(p => p.Id == placeId, ct);
         if (place is null) return PlaceAccess.None with { SignedIn = true };
         var role = await db.Memberships.Where(m => m.UserId == uid && m.PlaceId == placeId).Select(m => (MembershipRole?)m.Role).SingleOrDefaultAsync(ct);
         var claimant = await Gate.IsClaimantAsync(db, uid, placeId, ct); // accepted claims only
-        return new PlaceAccess(true, role, claimant, place.IsPublished, role is not null && place.IsPublished);
+
+        // Projects: what this role may do in each topic the member can see (Residents only once it is open), and whether they may start a petition.
+        IReadOnlyDictionary<string, TopicAccess>? topics = null;
+        var canStart = false;
+        if (role is { } r && place.Kind == PlaceKind.Project)
+        {
+            topics = (await policy.TopicsForAsync(placeId, r, ct)).Where(t => t.Key != TopicKeys.Residents || place.ResidentsOpen).ToDictionary(t => t.Key, t => t.Value);
+            canStart = place.IsPublished && (await policy.PetitionStartersAsync(placeId, ct)).Contains(r);
+        }
+        return new PlaceAccess(true, role, claimant, place.IsPublished, role is not null && place.IsPublished, topics, canStart);
     }
 
     public async Task<IReadOnlyList<UnitChoice>> GetUnitChoicesAsync(long projectId, CancellationToken ct = default)

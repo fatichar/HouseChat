@@ -3,6 +3,7 @@
 @inject IMembershipService Members
 @inject IDiscussionService Discussion
 @inject IPlaceEvents Events
+@inject IPostingPolicy Policy
 @inject ServiceGate Calls
 
 @* The Reviews topic (interactive island): rated cards, most helpful first, and "Write a review" / "Edit your review"
@@ -22,6 +23,10 @@
     {
         <div class="hc-composer"><div class="hc-composer-box">Discussion opens when the page is published.</div></div>
     }
+    else if (_access.CanPost && _access.In(TopicKeys.Reviews) != TopicAccess.Post && _mine is null)
+    {
+        <div class="hc-composer"><div class="hc-composer-box">@(_posters ?? "You can read this topic")</div></div>
+    }
     else if (_access.CanPost)
     {
         <div class="hc-composer hc-takepart">
@@ -30,7 +35,7 @@
     }
     else
     {
-        <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="true" OnJoined="Joined" />
+        <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="true" Note="@_posters" OnJoined="Joined" />
     }
 </div>
 
@@ -96,7 +101,14 @@
         1 => "Poor", 2 => "Below average", 3 => "Average", 4 => "Good", 5 => "Excellent", _ => "Tap to rate",
     };
 
-    protected override Task OnInitializedAsync() => LoadAsync(withAccess: true);
+    /// <summary>"Only owners and residents post here" when the policy keeps some roles from reviewing.</summary>
+    private string? _posters;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _posters = await PostingRules.PostersAsync(Policy, PlaceId, TopicKeys.Reviews);
+        await LoadAsync(withAccess: true);
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {

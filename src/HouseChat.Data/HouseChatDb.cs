@@ -29,6 +29,10 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
     public DbSet<Reaction> Reactions => Set<Reaction>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Merge> Merges => Set<Merge>();
+    public DbSet<TopicPolicy> TopicPolicies => Set<TopicPolicy>();
+    public DbSet<Petition> Petitions => Set<Petition>();
+    public DbSet<PetitionSignature> PetitionSignatures => Set<PetitionSignature>();
+    public DbSet<PetitionUpdate> PetitionUpdates => Set<PetitionUpdate>();
 
     /// <summary>pg_trgm <c>similarity(a, b)</c>, 0..1. Only usable inside LINQ queries.</summary>
     public static double Similarity(string a, string b) => throw new NotSupportedException("Only callable in LINQ to Entities.");
@@ -48,6 +52,8 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
         configurationBuilder.Properties<ReportKind>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<ReportStatus>().HaveConversion<string>().HaveMaxLength(20);
         configurationBuilder.Properties<ClaimStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<TopicAccess>().HaveConversion<string>().HaveMaxLength(10);
+        configurationBuilder.Properties<PetitionStatus>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -93,6 +99,8 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.Property(x => x.UnitNoPrivate).HasMaxLength(30);
             e.Property(x => x.Config).HasMaxLength(40);
             e.Ignore(x => x.DisplayName);
+            e.Ignore(x => x.ResidentsOpen);
+            e.Property(x => x.ResidentsEnabled).HasDefaultValue(false);
 
             e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Locality).WithMany().HasForeignKey(x => x.LocalityId).OnDelete(DeleteBehavior.Restrict);
@@ -314,6 +322,59 @@ public class HouseChatDb(DbContextOptions<HouseChatDb> options) : DbContext(opti
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.FromPlaceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.IntoPlaceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.ModeratorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<TopicPolicy>(e =>
+        {
+            e.ToTable("topic_policies");
+            // One cell per (project, topic, role); the global policy has no project, and NULLs must collide too.
+            e.HasIndex(x => new { x.ProjectId, x.TopicKey, x.Role }).IsUnique().AreNullsDistinct(false);
+            e.Property(x => x.TopicKey).HasMaxLength(30);
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Petition>(e =>
+        {
+            e.ToTable("petitions");
+            e.HasIndex(x => new { x.PlaceId, x.Status, x.ClosesAt });
+            e.HasIndex(x => x.PostId).IsUnique();
+            e.Property(x => x.Title).HasMaxLength(120);
+            e.Property(x => x.Body).HasMaxLength(4000);
+            e.Property(x => x.AddressedTo).HasMaxLength(120);
+            e.Property(x => x.Outcome).HasMaxLength(200);
+            // No database default: Draft is the CLR default, so a default of Open would silently turn a Draft into Open (EF sentinel).
+            // Stored as "Buyer,Tenant": a short fixed list, so a column beats a join table.
+            var roles = e.Property(x => x.AllowedRoles).HasMaxLength(100);
+            roles.HasConversion(
+                v => string.Join(',', v),
+                s => s.Length == 0 ? new List<MembershipRole>() : s.Split(',', StringSplitOptions.None).Select(Enum.Parse<MembershipRole>).ToList(),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<MembershipRole>>(
+                    (a, c) => a != null && c != null && a.SequenceEqual(c),
+                    v => v.Aggregate(0, (h, r) => HashCode.Combine(h, (int)r)),
+                    v => v.ToList()));
+            e.HasOne<Place>().WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<DiscussionThread>().WithMany().HasForeignKey(x => x.ThreadId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Post>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.OrganiserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<PetitionSignature>(e =>
+        {
+            e.ToTable("petition_signatures");
+            e.HasKey(x => new { x.PetitionId, x.UserId });
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.SignedName).HasMaxLength(80);
+            e.HasOne<Petition>().WithMany().HasForeignKey(x => x.PetitionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ProjectUnit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<PetitionUpdate>(e =>
+        {
+            e.ToTable("petition_updates");
+            e.HasIndex(x => new { x.PetitionId, x.CreatedAt });
+            e.Property(x => x.Body).HasMaxLength(500);
+            e.HasOne<Petition>().WithMany().HasForeignKey(x => x.PetitionId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

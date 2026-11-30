@@ -45,7 +45,9 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
 
         var live = db.Posts.Where(x => x.PlaceId == place.Id && x.DeletedAt == null);
         var reviews = live.Where(x => x.Kind == PostKind.Review && x.ParentId == null);
-        var perThread = await live.GroupBy(x => x.ThreadId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        // Residents exists for every project but stays out of sight (and out of the counts) until it opens.
+        var hiddenThreads = place.Threads.Where(t => t.Key == TopicKeys.Residents && !place.ResidentsOpen).Select(t => t.Id).ToList();
+        var perThread = await live.Where(x => !hiddenThreads.Contains(x.ThreadId)).GroupBy(x => x.ThreadId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var rating = await reviews.AverageAsync(x => (double?)x.Rating, ct);
         var reviewCount = await reviews.CountAsync(ct);
         var members = await db.Memberships.CountAsync(m => m.PlaceId == place.Id, ct);
@@ -67,6 +69,7 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
             .FirstOrDefault();
 
         var latest = await live
+            .Where(x => !hiddenThreads.Contains(x.ThreadId))
             .GroupBy(x => x.ThreadId)
             .Select(g => g.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Select(x => new { x.ThreadId, x.Body, x.CreatedAt, x.UserId }).First())
             .ToListAsync(ct);
@@ -74,7 +77,7 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
         var latestHandles = await db.Users.Where(u => latestUsers.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Handle, ct);
         var latestByThread = latest.ToDictionary(l => l.ThreadId, l => new PostSnippet(latestHandles.GetValueOrDefault(l.UserId, "someone"), Snip(l.Body), l.CreatedAt));
 
-        var threads = place.Threads.OrderBy(t => t.Sort)
+        var threads = place.Threads.Where(t => !hiddenThreads.Contains(t.Id)).OrderBy(t => t.Sort)
             .Select(t => new ThreadSummary(t.Key, t.Title, t.Blurb, perThread.GetValueOrDefault(t.Id), latestByThread.GetValueOrDefault(t.Id)))
             .ToList();
 
@@ -124,7 +127,8 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
         await LoadViewerAsync();
         if (!await IsVisibleAsync(placeId, ct)) return [];
         var threads = await db.Threads.Where(t => t.PlaceId == placeId).ToDictionaryAsync(t => t.Id, t => t.Key, ct);
-        var top = db.Posts.AsNoTracking().Where(p => p.PlaceId == placeId && p.ParentId == null && p.DeletedAt == null);
+        var hidden = await HiddenThreadAsync(placeId, ct);
+        var top = db.Posts.AsNoTracking().Where(p => p.PlaceId == placeId && p.ParentId == null && p.DeletedAt == null && p.ThreadId != hidden);
         if (threadKey is not null)
         {
             var threadId = threads.FirstOrDefault(t => t.Value == threadKey).Key;
@@ -155,7 +159,7 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
         await LoadViewerAsync();
         if (!await IsVisibleAsync(placeId, ct)) return [];
         var threadId = await db.Threads.Where(t => t.PlaceId == placeId && t.Key == threadKey).Select(t => (long?)t.Id).SingleOrDefaultAsync(ct);
-        if (threadId is null) return [];
+        if (threadId is null || threadId == await HiddenThreadAsync(placeId, ct)) return [];
 
         // Deleted messages stay as placeholders, as they do in an open chat, so replies keep their context.
         var newest = await db.Posts.AsNoTracking()
@@ -172,8 +176,15 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
         await LoadViewerAsync();
         if (!await IsVisibleAsync(placeId, ct)) return null;
         var post = await db.Posts.AsNoTracking().SingleOrDefaultAsync(p => p.Id == postId && p.PlaceId == placeId && p.DeletedAt == null, ct);
-        return post is null ? null : (await ToMessagesAsync(placeId, [post], ct))[0];
+        if (post is null || post.ThreadId == await HiddenThreadAsync(placeId, ct)) return null;
+        return (await ToMessagesAsync(placeId, [post], ct))[0];
     }
+
+    /// <summary>The Residents thread while it is still closed (the project isn't ready to move and no moderator turned it on), else 0 (matches nothing).</summary>
+    private async Task<long> HiddenThreadAsync(long placeId, CancellationToken ct) =>
+        await db.Threads.Where(t => t.PlaceId == placeId && t.Key == TopicKeys.Residents
+                && !db.Places.Any(p => p.Id == placeId && (p.ResidentsEnabled || p.Status == PlaceStatus.Ready || p.Status == PlaceStatus.Occupied)))
+            .Select(t => t.Id).SingleOrDefaultAsync(ct);
 
     private async Task<List<ChatMessage>> ToMessagesAsync(long placeId, List<Post> newest, CancellationToken ct)
     {
@@ -189,6 +200,7 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
             : null;
         var polls = await LoadPollsAsync(newest.Where(p => p.Kind == PostKind.Poll && p.DeletedAt == null).Select(p => p.Id).ToList(), DateTimeOffset.UtcNow, ct);
         var threadKeys = await db.Threads.AsNoTracking().Where(t => t.PlaceId == placeId).ToDictionaryAsync(t => t.Id, t => t.Key, ct);
+        var cards = await LoadPetitionCardsAsync(newest.Where(p => p.Kind == PostKind.Petition && p.DeletedAt == null).Select(p => p.Id).ToList(), ct);
 
         return newest.Select(p => p.DeletedAt is not null
             ? new ChatMessage(
@@ -198,7 +210,23 @@ public sealed class PlaceService(HouseChatDb db, ICurrentUser? me = null) : IPla
                 p.Id, p.Kind, p.Body, p.Rating, p.CreatedAt, p.EditedAt is not null, ctx.Author(p.UserId),
                 ctx.Count(p.Id, ReactionType.Helpful), ctx.Count(p.Id, ReactionType.Join), Quote(p), ctx.PhotosOf(p.Id),
                 polls.GetValueOrDefault(p.Id), p.ParentId, Viewer is { } v && p.UserId == v, ctx.MineOf(p.Id),
-                threadKeys.GetValueOrDefault(p.ThreadId))).ToList();
+                threadKeys.GetValueOrDefault(p.ThreadId), Petition: cards.GetValueOrDefault(p.Id))).ToList();
+    }
+
+    /// <summary>Live counts for the petition cards among some messages, keyed by the card's post id. An open petition past its closing date shows as closed.</summary>
+    private async Task<Dictionary<long, PetitionCard>> LoadPetitionCardsAsync(List<long> postIds, CancellationToken ct)
+    {
+        if (postIds.Count == 0) return [];
+        var now = DateTimeOffset.UtcNow;
+        var viewer = Viewer;
+        var rows = await db.Petitions.AsNoTracking().Where(x => postIds.Contains(x.PostId) && x.Status != PetitionStatus.Removed)
+            .Select(x => new { x.PostId, x.Id, x.Title, x.AddressedTo, x.Status, x.Outcome, x.ClosesAt, x.AllowedRoles,
+                Signed = db.PetitionSignatures.Count(s => s.PetitionId == x.Id && s.WithdrawnAt == null),
+                Mine = viewer != null && db.PetitionSignatures.Any(s => s.PetitionId == x.Id && s.UserId == viewer && s.WithdrawnAt == null) })
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.PostId, r => new PetitionCard(
+            r.Id, r.Title, r.AddressedTo, r.Status == PetitionStatus.Open && r.ClosesAt is { } c && c <= now ? PetitionStatus.Closed : r.Status, r.Outcome, r.ClosesAt, r.Signed,
+            r.AllowedRoles, r.Mine));
     }
 
     /// <summary>

@@ -30,6 +30,10 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IMembershipService, MembershipService>();
 builder.Services.AddScoped<IHomeService, HomeService>();
 builder.Services.AddScoped<IDiscussionService, DiscussionService>();
+builder.Services.AddScoped<IPetitionService, PetitionService>();
+// One cache for the whole app, so a policy saved in the console applies at once everywhere.
+builder.Services.AddSingleton<PostingPolicy>(sp => new PostingPolicy(sp.GetRequiredService<IServiceScopeFactory>()));
+builder.Services.AddSingleton<IPostingPolicy>(sp => sp.GetRequiredService<PostingPolicy>());
 builder.Services.AddScoped<ServiceGate>();
 var seedFiles = builder.Configuration.GetSection("Seed:Files").Get<string[]>() ?? [];
 builder.Services.AddSingleton(new SiteInfo { SampleData = builder.Configuration.GetValue<bool>("Seed:IsSample") });
@@ -150,6 +154,7 @@ app.MapGet("/healthz", async (HouseChatDb db, CancellationToken ct) =>
 
 app.MapAuthEndpoints();
 app.MapAdminApi();
+app.MapPetitionEndpoints();
 app.MapMedia();
 
 app.MapStaticAssets();

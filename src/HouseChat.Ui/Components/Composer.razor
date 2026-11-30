@@ -2,7 +2,8 @@
 @inject ServiceGate Calls
 
 @* Pinned to the bottom of a chat. Text and up to 4 photos, a reply (quoted strip), editing your own message, a poll,
-   the tag on a home page and the group-deal switch in the Group deals topic. Enter sends on a desktop (housechat.js). *@
+   the tag on a home page and the group-deal switch in the Group deals topic. Where the member may only ask (posting policy),
+   every new message is a question and polls and deals are off; "Start a petition" sits above the box when allowed. Enter sends on a desktop (housechat.js). *@
 <div class="hc-composer">
     <div class="hc-composer-in">
         @if (EditTarget is { } editing)
@@ -23,6 +24,13 @@
                 <button type="button" class="hc-icon-btn" aria-label="Cancel reply" @onclick="OnCancelReply">✕</button>
             </div>
         }
+        else if (!_poll && Access == TopicAccess.Ask)
+        {
+            <div class="hc-composer-top">
+                <span class="hc-hint">In this topic you can ask questions</span>
+                @if (CanPetition) { <button type="button" class="hc-link-btn" @onclick="OnStartPetition">Start a petition</button> }
+            </div>
+        }
         else if (!_poll && (!IsProject || ThreadKey == "deals"))
         {
             <div class="hc-pills hc-pills-small" role="radiogroup" aria-label="Kind of post">
@@ -40,6 +48,14 @@
                             @onclick="() => _deal = !_deal">🤝 Group deal</button>
                     @if (_deal) { <span class="hc-hint">Others can tap “I'm in”.</span> }
                 }
+                @if (CanPetition) { <span class="hc-grow"></span><button type="button" class="hc-link-btn" @onclick="OnStartPetition">Start a petition</button> }
+            </div>
+        }
+        else if (!_poll && CanPetition)
+        {
+            <div class="hc-composer-top">
+                <span class="hc-grow"></span>
+                <button type="button" class="hc-link-btn" @onclick="OnStartPetition">Start a petition</button>
             </div>
         }
 
@@ -87,7 +103,7 @@
                     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="10" r="1.6" fill="currentColor" /><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
                     <InputFile class="hc-sr" multiple accept="image/jpeg,image/png" OnChange="PickPhotos" disabled="@(_photos.Count >= MaxPhotos)" />
                 </label>
-                @if (ReplyTo is null && AllowPolls)
+                @if (ReplyTo is null && AllowPolls && Access == TopicAccess.Post)
                 {
                     <button type="button" class="hc-icon-btn" title="Start a poll" aria-label="Start a poll" @onclick="StartPoll">
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
@@ -127,6 +143,11 @@
     [Parameter] public string? ThreadKey { get; set; }
     [Parameter] public bool IsProject { get; set; }
     [Parameter] public bool AllowPolls { get; set; } = true;
+    /// <summary>What the member may do in this topic (section 3.5): Ask keeps the tag fixed to Question and hides polls and deals.</summary>
+    [Parameter] public TopicAccess Access { get; set; } = TopicAccess.Post;
+    /// <summary>Shows "Start a petition" above the box (a project topic, for a role the policy lets start petitions).</summary>
+    [Parameter] public bool CanPetition { get; set; }
+    [Parameter] public EventCallback OnStartPetition { get; set; }
     [Parameter] public ChatMessage? ReplyTo { get; set; }
     [Parameter] public EventCallback OnCancelReply { get; set; }
     [Parameter] public ChatMessage? EditTarget { get; set; }
@@ -148,7 +169,8 @@
     private string? _error;
     private long? _editingId;
 
-    private string TextPlaceholder => EditTarget is not null ? "Edit your message" : ReplyTo is not null ? "Write a reply" : "Message";
+    private string TextPlaceholder => EditTarget is not null ? "Edit your message" : ReplyTo is not null ? "Write a reply"
+        : Access == TopicAccess.Ask ? "Ask a question" : "Message";
 
     private bool CanSend => _poll
         ? _question.Trim().Length > 0 && _options.Count(o => o.Trim().Length > 0) >= 2
@@ -166,6 +188,9 @@
             if (EditTarget is not null) _photos.Clear();
         }
     }
+
+    /// <summary>The kind of a new top-level message: fixed to Question where the member may only ask.</summary>
+    private PostKind ProjectKind => !IsProject ? _kind : Access == TopicAccess.Ask ? PostKind.Question : _deal ? PostKind.Deal : PostKind.Comment;
 
     private static string Snip(string s) => s.Length > 90 ? s[..90] + "…" : s;
 
@@ -227,7 +252,7 @@
                     result = ReplyTo is { } reply
                         ? await Calls.RunAsync(() => Discussion.ReplyAsync(new NewReply(reply.ParentId ?? reply.Id, _text, photos)))
                         : await Calls.RunAsync(() => Discussion.PostAsync(new NewPost(PlaceId, IsProject ? ThreadKey : null,
-                            IsProject ? (_deal ? PostKind.Deal : PostKind.Comment) : _kind, _text, photos)));
+                            ProjectKind, _text, photos)));
                 }
                 finally
                 {

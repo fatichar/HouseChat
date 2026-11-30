@@ -48,8 +48,13 @@ public class Place
     /// Read services must go through <c>PlaceVisibility</c> rather than testing this directly.
     /// </summary>
     public bool IsPublished { get; set; } = true;
+    /// <summary>Projects only: a moderator turned the Residents topic on (for a project handing over in phases). Ready projects have it anyway.</summary>
+    public bool ResidentsEnabled { get; set; }
     public long? PublishedById { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>The Residents topic is shown (and open to post in) once the project is ready to move, or when a moderator turned it on.</summary>
+    public bool ResidentsOpen => Kind == PlaceKind.Project && (ResidentsEnabled || Status is PlaceStatus.Ready or PlaceStatus.Occupied);
 
     public List<DiscussionThread> Threads { get; } = [];
     public List<PlaceFact> Facts { get; } = [];

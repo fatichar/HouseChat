@@ -1,9 +1,12 @@
 namespace HouseChat.Ui.Services;
 
-public enum PlaceEventKind { PostAdded, PostEdited, PostDeleted, ReactionChanged, PollVoted }
+public enum PlaceEventKind { PostAdded, PostEdited, PostDeleted, ReactionChanged, PollVoted, PetitionCreated, PetitionSigned, PetitionUpdated, PetitionClosed }
 
 /// <summary>What happened to which message on which page. Handlers refetch what they show (see <see cref="IPlaceService.GetMessageAsync"/>).</summary>
 public sealed record PlaceEvent(PlaceEventKind Kind, long PlaceId, long PostId);
+
+// Petition events (PetitionCreated, PetitionSigned, PetitionUpdated, PetitionClosed) carry the petition's card message as PostId:
+// a chat refetches that message to refresh the card, and the Board refetches its list. PetitionCreated is followed by PostAdded for the card.
 
 /// <summary>
 /// The live-update bus: one subscription list per page. Writes publish after their transaction commits.

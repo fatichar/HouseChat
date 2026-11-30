@@ -257,7 +257,7 @@
     { "user": "priya", "place": "riverstone/c1203", "kind": "Owner" }
   ],
   "posts": [
-    { "place": "riverstone", "thread": "general", "user": "joseph", "kind": "Poll", "hoursAgo": 3,
+    { "place": "riverstone", "thread": "house-hunters", "user": "joseph", "kind": "Poll", "hoursAgo": 3,
       "body": "Which slot suits a site visit for buyers booked in Tower D?",
       "poll": {
         "allowMultiple": false,
@@ -293,10 +293,15 @@
       "replies": [
         { "user": "sample_devs", "hoursAgo": 26, "body": "The connection is approved. Pipeline work at the main gate starts next week." }
       ] },
-    { "place": "riverstone", "thread": "general", "user": "joseph", "kind": "Question", "hoursAgo": 6,
+    { "place": "riverstone", "thread": "house-hunters", "user": "joseph", "kind": "Question", "hoursAgo": 6,
       "body": "Thinking of booking a 2 BHK in Tower D. How has the payment-linked schedule worked for those who booked last year?",
       "replies": [
         { "user": "anita", "hoursAgo": 5, "body": "Demand letters have matched the slab progress so far. Keep the photos from each visit." }
+      ] },
+    { "place": "riverstone", "thread": "owners", "user": "anita", "kind": "Question", "hoursAgo": 8,
+      "body": "Owners: has anyone received the draft society formation letter yet? Our Tower A WhatsApp group hasn't.",
+      "replies": [
+        { "user": "vikram", "hoursAgo": 7, "body": "Got it by email on Monday. Check spam." }
       ] },
     { "place": "riverstone", "thread": "reviews", "user": "sana", "kind": "Review", "rating": 4, "hoursAgo": 120,
       "photos": [{ "url": "/seed-media/clubhouse-1.svg", "caption": "Clubhouse, still locked" }],
@@ -323,7 +328,7 @@
       "photos": [{ "url": "/seed-media/construction-2.svg", "caption": "Tower 1 at plinth level" }],
       "body": "Excavation done for Tower 3. Tower 1 at plinth level.",
       "helpful": ["devika"] },
-    { "place": "tamarind", "thread": "general", "user": "devika", "kind": "Question", "hoursAgo": 40,
+    { "place": "tamarind", "thread": "house-hunters", "user": "devika", "kind": "Question", "hoursAgo": 40,
       "body": "Is the school bus route from EON IT Park side confirmed for this project?" },
 
     { "place": "monsoon", "thread": "progress", "user": "vikram", "kind": "Update", "hoursAgo": 9,
@@ -342,7 +347,7 @@
       "body": "Pooling for rooftop solar on Tower 4. Need 20 flats for the vendor's bulk price.",
       "joined": ["devika"] },
 
-    { "place": "copperleaf", "thread": "general", "user": "meera", "kind": "Question", "hoursAgo": 100,
+    { "place": "copperleaf", "thread": "house-hunters", "user": "meera", "kind": "Question", "hoursAgo": 100,
       "body": "How is the traffic from Phase 2 to Wakad at office hours these days?" }
   ]
 }

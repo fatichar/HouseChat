@@ -1,0 +1,97 @@
+@page "/admin/policy"
+@rendermode InteractiveServer
+@inject AdminService Admin
+
+<PageTitle>Posting policy · Console · HouseChat</PageTitle>
+
+<div class="hc-admin-head"><h1>Posting policy</h1></div>
+<p class="hc-muted hc-small">
+    Everyone can read every topic. Click a cell to change what a role may do there: <strong>Post</strong> (messages, replies, polls, deals),
+    <strong>Ask</strong> (questions only, and replies under their own questions) or <strong>Read</strong>. A saved change applies at once; existing posts and petitions stay.
+    The petition rows are allowed or not. Builder reps, brokers and bank / finance can never sign a petition.
+</p>
+
+@if (_rows is null)
+{
+    <p class="hc-muted">Loading…</p>
+}
+else
+{
+    @if (_saved) { <p class="hc-admin-ok" role="status">Saved. It applies from now on.</p> }
+    <table class="hc-admin-table hc-policy">
+        <thead>
+            <tr>
+                <th>Topic</th>
+                @foreach (var role in PostingDefaults.Roles)
+                {
+                    <th>@Fmt.Role(role)</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <th scope="row">@row.Title</th>
+                    @foreach (var role in PostingDefaults.Roles)
+                    {
+                        var r = row;
+                        var rl = role;
+                        var locked = r.Key == TopicKeys.PetitionSign && PostingDefaults.NeverSign.Contains(rl);
+                        var permission = r.Cells[rl];
+                        <td>
+                            <button type="button" class="hc-policy-cell is-@permission.ToString().ToLowerInvariant()" disabled="@locked"
+                                    aria-label="@r.Title, @Fmt.Role(rl): @Label(r, permission)" @onclick="() => Cycle(r, rl)">@Label(r, permission)</button>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p><button type="button" class="hc-admin-primary" @onclick="SaveAsync" disabled="@_busy">Save policy</button></p>
+}
+
+@code {
+    private List<PolicyRow>? _rows;
+    private bool _saved, _busy;
+
+    protected override async Task OnInitializedAsync() => _rows = await Admin.GetPolicyAsync();
+
+    private static string Label(PolicyRow row, TopicAccess permission) => (row.IsPetition, permission) switch
+    {
+        (true, TopicAccess.Post) => "Allowed",
+        (true, _) => "Not allowed",
+        (false, TopicAccess.Post) => "Post",
+        (false, TopicAccess.Ask) => "Ask",
+        _ => "Read",
+    };
+
+    /// <summary>Post, then Ask, then Read, then Post again; petition rows only switch between allowed and not.</summary>
+    private void Cycle(PolicyRow row, MembershipRole role)
+    {
+        _saved = false;
+        row.Cells[role] = (row.IsPetition, row.Cells[role]) switch
+        {
+            (true, TopicAccess.Post) => TopicAccess.Read,
+            (true, _) => TopicAccess.Post,
+            (false, TopicAccess.Post) => TopicAccess.Ask,
+            (false, TopicAccess.Ask) => TopicAccess.Read,
+            _ => TopicAccess.Post,
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Admin.SavePolicyAsync(_rows!);
+            _rows = await Admin.GetPolicyAsync();
+            _saved = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

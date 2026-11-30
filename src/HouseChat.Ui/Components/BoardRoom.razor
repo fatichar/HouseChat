@@ -1,0 +1,95 @@
+@implements IDisposable
+@inject IPetitionService Petitions
+@inject IPlaceEvents Events
+@inject ServiceGate Calls
+
+@* The Board (interactive island): open petitions, nearest closing date first, then recently closed ones with their outcome.
+   A list, not a chat: petitions start from a topic chat and are signed on their own page. Live on petition events. *@
+<div class="hc-scroll">
+    <p class="hc-blurb">Petitions from members. Start one from a topic chat; sign it on its page.</p>
+    @if (_board is { } board)
+    {
+        @if (board.Open.Count == 0 && board.Closed.Count == 0)
+        {
+            <p class="hc-chat-empty">No petitions yet.</p>
+        }
+        else
+        {
+            <h2 class="hc-board-head">Open · @board.Open.Count</h2>
+            @if (board.Open.Count == 0)
+            {
+                <p class="hc-hint hc-board-none">Nothing open right now.</p>
+            }
+            <ul class="hc-board">
+                @foreach (var p in board.Open)
+                {
+                    <li @key="p.Id">@Row(p)</li>
+                }
+            </ul>
+            @if (board.Closed.Count > 0)
+            {
+                <h2 class="hc-board-head">Recently closed</h2>
+                <ul class="hc-board">
+                    @foreach (var p in board.Closed)
+                    {
+                        <li @key="p.Id">@Row(p)</li>
+                    }
+                </ul>
+            }
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+
+    private PetitionBoard? _board;
+    private IDisposable? _subscription;
+
+    protected override async Task OnInitializedAsync() =>
+        _board = await Calls.RunAsync(() => Petitions.GetBoardAsync(PlaceId));
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        _subscription = Events.Subscribe(PlaceId, e =>
+        {
+            if (e.Kind is not (PlaceEventKind.PetitionCreated or PlaceEventKind.PetitionSigned or PlaceEventKind.PetitionUpdated or PlaceEventKind.PetitionClosed)) return;
+            _ = InvokeAsync(async () =>
+            {
+                try
+                {
+                    _board = await Calls.RunAsync(() => Petitions.GetBoardAsync(PlaceId));
+                    StateHasChanged();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or TaskCanceledException)
+                {
+                    // Skipped; the next load has it.
+                }
+            });
+        });
+    }
+
+    private RenderFragment Row(PetitionSummary p) => __builder =>
+    {
+        <a class="hc-board-row @(p.Status == PetitionStatus.Open ? "" : "is-closed")" href="@Fmt.PetitionUrl(Slug, p.Id)">
+            <span class="hc-board-title">@p.Title</span>
+            <span class="hc-board-sub">To @p.AddressedTo · open to @Fmt.OpenTo(p.AllowedRoles)</span>
+            <span class="hc-board-foot">
+                <span><strong>@Fmt.Count(p.Signed)</strong> signed</span>
+                @if (p.Status == PetitionStatus.Open)
+                {
+                    @if (p.ClosesAt is { } closes) { <span>Closes @Fmt.DateIst(closes)</span> }
+                }
+                else
+                {
+                    <span class="hc-board-outcome">@(p.Outcome ?? "Closed")</span>
+                }
+                @if (p.SignedByMe) { <span class="hc-badge">You signed</span> }
+            </span>
+        </a>
+    };
+
+    public void Dispose() => _subscription?.Dispose();
+}

@@ -2,6 +2,7 @@ using HouseChat.Data;
 using HouseChat.Data.Seeding;
 using HouseChat.Domain;
 using HouseChat.Domain.Identity;
+using HouseChat.Ui.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseChat.Web.Admin;
@@ -16,6 +17,8 @@ public sealed class ProjectForm
     public PlaceStatus? Status { get; set; }
     public DateOnly? Possession { get; set; }
     public string? Config { get; set; }
+    /// <summary>Turns the Residents topic on before the project is ready to move (a project handing over in phases).</summary>
+    public bool ResidentsEnabled { get; set; }
     public List<RegistrationForm> Registrations { get; set; } = [];
     public List<BuilderForm> Builders { get; set; } = [];
     public List<FactForm> Facts { get; set; } = [];
@@ -53,6 +56,9 @@ public sealed record LocalityRow(long Id, string Name, string City, string Slug,
 public sealed record BuilderRow(long Id, string Name, string Slug, int Projects);
 
 public sealed record PhotoRow(long Id, string Url, string Caption, int Sort);
+
+/// <summary>One row of the posting-policy grid: a topic (or a petition row) and what each role may do there.</summary>
+public sealed record PolicyRow(string Key, string Title, bool IsPetition, Dictionary<MembershipRole, TopicAccess> Cells);
 
 public sealed record SimilarPlace(long Id, string Slug, string Name, string Locality, double Score);
 
@@ -101,7 +107,7 @@ public sealed record SaveResult(long? Id, string? Slug, string? Error, string? E
 /// Everything the moderator console does to the database. Places are created through the same domain
 /// factories and unique keys as everywhere else, so the console can't create a second page for a place.
 /// </summary>
-public sealed class AdminService(HouseChatDb db)
+public sealed class AdminService(HouseChatDb db, IPostingPolicy? policy = null)
 {
     public async Task<List<PlaceRow>> ListPlacesAsync(string? search, long? localityId, CancellationToken ct = default)
     {
@@ -133,7 +139,7 @@ public sealed class AdminService(HouseChatDb db)
         if (p is null) return null;
         return new ProjectForm
         {
-            Id = p.Id, Name = p.Name, LocalityId = p.LocalityId, Status = p.Status, Possession = p.PossessionDate, Config = p.Config,
+            Id = p.Id, Name = p.Name, LocalityId = p.LocalityId, Status = p.Status, Possession = p.PossessionDate, Config = p.Config, ResidentsEnabled = p.ResidentsEnabled,
             Registrations = p.Registrations.OrderBy(r => r.Sort).Select(r => new RegistrationForm
             {
                 ReraId = r.ReraId, RegisteredName = r.RegisteredName, Promoter = r.Promoter, Pincode = r.Pincode, SourceUrl = r.SourceUrl,
@@ -206,6 +212,7 @@ public sealed class AdminService(HouseChatDb db)
         place.Status = form.Status;
         place.PossessionDate = form.Possession;
         place.Config = string.IsNullOrWhiteSpace(form.Config) ? null : form.Config.Trim();
+        place.ResidentsEnabled = form.ResidentsEnabled;
 
         // Registrations: keep the ones still listed (updating their details), add new ones, drop removed ones.
         place.Registrations.RemoveAll(r => !reraIds.Contains(r.ReraId));
@@ -249,6 +256,44 @@ public sealed class AdminService(HouseChatDb db)
 
         await db.SaveChangesAsync(ct);
         return new SaveResult(place.Id, place.PublicSlug, null);
+    }
+
+    // ---------- Posting policy ----------
+
+    /// <summary>The global posting policy as a grid (section 3.5): the topics in display order, then the two petition rows. Missing cells read as Read.</summary>
+    public async Task<List<PolicyRow>> GetPolicyAsync(CancellationToken ct = default)
+    {
+        var rows = await db.TopicPolicies.AsNoTracking().Where(x => x.ProjectId == null).ToListAsync(ct);
+        string Title(string key) => key switch
+        {
+            TopicKeys.PetitionStart => "Start a petition",
+            TopicKeys.PetitionSign => "May sign a petition (the most an organiser can allow)",
+            _ => ThreadCatalog.Project.First(t => t.Key == key).Title,
+        };
+        return PostingDefaults.Keys.Select(key => new PolicyRow(key, Title(key), PostingDefaults.IsPetitionKey(key),
+            PostingDefaults.Roles.ToDictionary(r => r, r => rows.Where(x => x.TopicKey == key && x.Role == r).Select(x => x.Permission).DefaultIfEmpty(TopicAccess.Read).First()))).ToList();
+    }
+
+    /// <summary>
+    /// Saves the whole global grid and makes it apply at once. Petition rows only take Post (allowed) or Read (not allowed), and
+    /// builder reps, brokers and bank / finance can never be allowed to sign. Existing posts and petitions stay as they are.
+    /// </summary>
+    public async Task SavePolicyAsync(IReadOnlyList<PolicyRow> grid, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var existing = await db.TopicPolicies.Where(x => x.ProjectId == null).ToListAsync(ct);
+        foreach (var row in grid.Where(r => PostingDefaults.Keys.Contains(r.Key)))
+            foreach (var (role, wanted) in row.Cells.Where(c => PostingDefaults.Roles.Contains(c.Key)))
+            {
+                var permission = wanted;
+                if (PostingDefaults.IsPetitionKey(row.Key) && permission == TopicAccess.Ask) permission = TopicAccess.Read;
+                if (row.Key == TopicKeys.PetitionSign && PostingDefaults.NeverSign.Contains(role)) permission = TopicAccess.Read;
+                var cell = existing.FirstOrDefault(x => x.TopicKey == row.Key && x.Role == role);
+                if (cell is null) db.TopicPolicies.Add(new TopicPolicy { ProjectId = null, TopicKey = row.Key, Role = role, Permission = permission });
+                else cell.Permission = permission;
+            }
+        await db.SaveChangesAsync(ct);
+        policy?.Invalidate();
     }
 
     // ---------- Localities ----------

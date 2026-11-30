@@ -47,6 +47,8 @@ public sealed class SeedProject
     public List<SeedPhoto> Photos { get; init; } = [];
     /// <summary>Position in the home page's featured carousel, if featured.</summary>
     public int? Featured { get; init; }
+    /// <summary>Shows the Residents topic before the project's stage is Ready to move. Applied when the project is first created.</summary>
+    public bool ResidentsEnabled { get; init; }
     public List<SeedUnit> Units { get; init; } = [];
     /// <summary>
     /// The project's unit list: flats buyers can claim when they join (section 3.4). Not the same as <see cref="Units"/>,
@@ -176,6 +178,7 @@ public static class Seeder
             var project = await db.Places.Include(x => x.Facts).Include(x => x.Photos).SingleOrDefaultAsync(x => x.CanonicalKey == candidate.CanonicalKey, ct);
             if (project is null)
             {
+                candidate.ResidentsEnabled = p.ResidentsEnabled;
                 db.Places.Add(project = candidate);
                 newPlaces++;
             }
@@ -265,7 +268,9 @@ public static class Seeder
 
             foreach (var sp in group)
             {
-                var threadKey = string.IsNullOrEmpty(sp.Thread) ? (place.Kind == PlaceKind.Project ? "general" : "main") : sp.Thread;
+                var threadKey = string.IsNullOrEmpty(sp.Thread) ? (place.Kind == PlaceKind.Project ? TopicKeys.Owners : "main") : sp.Thread;
+                // Seed files written before General was split name a topic that is gone: it lands where old links land.
+                if (place.Kind == PlaceKind.Project && ThreadCatalog.Renamed.TryGetValue(threadKey, out var renamed)) threadKey = renamed;
                 if (!threads.TryGetValue(threadKey, out var thread))
                     throw new InvalidDataException($"Place '{group.Key}' has no thread '{threadKey}'.");
                 var root = NewPost(sp, thread, place, null);

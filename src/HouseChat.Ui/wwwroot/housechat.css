@@ -508,6 +508,12 @@ h1:focus { outline: none; }
 .hc-admin-table { width: 100%; border-collapse: collapse; background: var(--hc-surface); border: 1px solid var(--hc-border); border-radius: 12px; overflow: hidden; font-size: 14px; }
 .hc-admin-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--hc-muted); background: var(--hc-tint); }
 .hc-admin-table th, .hc-admin-table td { padding: 8px 10px; border-top: 1px solid var(--hc-border); vertical-align: top; }
+.hc-policy td { padding: 4px 6px; }
+.hc-policy th[scope="row"] { font-size: 13px; color: inherit; background: none; font-weight: 600; }
+.hc-policy-cell { width: 100%; min-width: 5.5rem; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--hc-border); background: var(--hc-surface); color: var(--hc-muted); font-size: 13px; cursor: pointer; }
+.hc-policy-cell.is-post { background: var(--hc-accent-soft); color: var(--hc-accent-ink); border-color: transparent; font-weight: 600; }
+.hc-policy-cell.is-ask { background: var(--hc-note-bg); color: var(--hc-note-fg); border-color: transparent; }
+.hc-policy-cell:disabled { opacity: .5; cursor: not-allowed; }
 .hc-admin-pill { margin-left: 6px; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--hc-accent-soft); color: var(--hc-accent-ink); }
 .hc-admin-photos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: 8px; }
 .hc-admin-photos figure { margin: 0; display: grid; gap: 4px; }
@@ -728,3 +734,77 @@ textarea.hc-input { resize: vertical; }
 .hc-requests ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .hc-requests li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hc-request-who { display: grid; flex: 1 1 12rem; min-width: 0; }
+
+/* ---------- Posting policy and petitions (M2.5) ---------- */
+.hc-composer-top { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.hc-composer-top .hc-hint { margin: 0; }
+.hc-pills-small .hc-link-btn { font-size: 12.5px; }
+.hc-composer-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hc-takepart { flex-direction: column; }
+.hc-takepart-note { margin: 0 auto 6px; font-size: 13px; color: var(--hc-muted); text-align: center; }
+.hc-check-block { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; color: var(--hc-fg); font-size: 14px; }
+.hc-check-block input { margin-top: 3px; flex: none; }
+.hc-checks { display: grid; gap: 6px; margin: 6px 0; }
+.hc-checks .hc-check { color: var(--hc-fg); font-size: 14px; }
+
+/* A message linked to by #post-{id} (the petition page's "replies in" link) */
+.hc-msg:target .hc-bubble { box-shadow: 0 0 0 2px var(--hc-accent); }
+
+/* Petition card in a chat */
+.hc-pcard { margin: 4px 0 2px; padding: 9px 11px; border-radius: 10px; background: var(--hc-surface); border-left: 3px solid var(--hc-accent); display: grid; gap: 2px; }
+.hc-pcard.is-closed { border-left-color: var(--hc-muted); }
+.hc-pcard-title { font-weight: 650; font-size: 15px; color: var(--hc-fg); text-decoration: none; overflow-wrap: anywhere; }
+a.hc-pcard-title:hover { text-decoration: underline; }
+.hc-pcard-line { margin: 0; font-size: 13px; color: var(--hc-muted); overflow-wrap: anywhere; }
+.hc-pcard-outcome { color: var(--hc-fg); font-weight: 600; }
+.hc-pcard-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.hc-pcard-count { flex: 1; font-size: 13.5px; }
+.hc-pcard .hc-badge { background: var(--hc-accent-soft); color: var(--hc-accent-ink); }
+
+/* The Board */
+.hc-board-head { font-size: 13px; font-weight: 650; color: var(--hc-muted); margin: 14px 14px 4px; text-transform: none; }
+.hc-board-none { margin: 0 14px; }
+.hc-board { list-style: none; margin: 0; padding: 0; }
+.hc-board-row { display: grid; gap: 2px; padding: 10px 14px; border-bottom: 1px solid var(--hc-border); text-decoration: none; color: var(--hc-fg); }
+.hc-board-row:hover { background: var(--hc-tint); }
+.hc-board-row.is-closed .hc-board-title { color: var(--hc-muted); }
+.hc-board-title { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.hc-board-sub { font-size: 13px; color: var(--hc-muted); overflow-wrap: anywhere; }
+.hc-board-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--hc-muted); margin-top: 2px; }
+.hc-board-foot strong { color: var(--hc-fg); }
+.hc-board-outcome { color: var(--hc-fg); font-weight: 600; }
+.hc-board-foot .hc-badge { background: var(--hc-accent-soft); color: var(--hc-accent-ink); }
+
+/* A petition's page */
+.hc-pet { max-width: 44rem; margin: 0 auto; padding: 12px 16px 24px; }
+.hc-pet-banner { display: grid; gap: 2px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: var(--hc-note-bg); color: var(--hc-note-fg); font-size: 14px; }
+.hc-pet .hc-kind { margin: 0; }
+.hc-pet-title { font-size: 20px; margin: 2px 0 8px; overflow-wrap: anywhere; }
+.hc-pet-facts { margin: 0 0 8px; display: grid; gap: 3px; font-size: 14px; }
+.hc-pet-facts div { display: flex; gap: 8px; }
+.hc-pet-facts dt { color: var(--hc-muted); min-width: 5.5rem; }
+.hc-pet-facts dd { margin: 0; overflow-wrap: anywhere; }
+.hc-pet .hc-chips { margin: 6px 0 10px; }
+.hc-pet .hc-chip { cursor: default; white-space: normal; max-width: 100%; border-radius: 12px; }
+.hc-pet-body { margin: 0 0 14px; font-size: 15px; line-height: 1.5; }
+.hc-pet-count { padding: 12px 14px; border-radius: 14px; background: var(--hc-tint); display: grid; gap: 6px; }
+.hc-pet-count .hc-hint, .hc-pet-count .hc-lock { margin: 0; }
+.hc-pet-count .hc-lock { background: var(--hc-surface); }
+.hc-pet-count > .hc-btn-small { justify-self: start; }
+.hc-pet-total { margin: 0; font-size: 16px; font-weight: 650; }
+.hc-pet-signed { margin: 0; font-size: 14px; }
+.hc-pet-join .hc-composer { border-top: 0; padding: 0; background: none; }
+.hc-pet-sec { margin-top: 18px; }
+.hc-pet-sec h3 { font-size: 14px; margin: 0 0 6px; }
+.hc-signers, .hc-pet-updates { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.hc-signers li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 0; border-bottom: 1px solid var(--hc-border); font-size: 14px; }
+.hc-signer-where { color: var(--hc-muted); }
+.hc-signers .hc-badge { margin-left: auto; }
+.hc-pet-updates li { padding: 6px 0; border-bottom: 1px solid var(--hc-border); font-size: 14px; }
+.hc-pet-updates time { color: var(--hc-muted); font-size: 12.5px; margin-right: 6px; }
+.hc-pet-updates .hc-text { display: inline; }
+.hc-pet-sec .hc-inline { margin-top: 8px; }
+.hc-pet-discuss { margin: 18px 0 0; font-size: 14px; }
+.hc-pet-discuss a { color: var(--hc-accent-ink); font-weight: 600; text-decoration: none; }
+.hc-pet-manage { padding-top: 14px; border-top: 1px solid var(--hc-border); }
+.hc-pet-manage p { margin: 4px 0; }

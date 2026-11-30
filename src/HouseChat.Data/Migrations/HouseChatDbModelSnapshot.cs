@@ -16,7 +16,7 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130110500_M2ClaimApproval";
+    public override string LastMigrationId => "20261130115346_M25TopicsPolicyPetitions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -330,6 +330,179 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.ToTable("merges");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.Petition", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AddressedTo")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("addressed_to");
+
+                b.Property<string>("AllowedRoles")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("allowed_roles");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset?>("ClosesAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closes_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<long>("OrganiserId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("organiser_id");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("outcome");
+
+                b.Property<long>("PlaceId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("place_id");
+
+                b.Property<long>("PostId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("post_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<long>("ThreadId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("thread_id");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("title");
+
+                b.HasKey("Id")
+                    .HasName("pk_petitions");
+
+                b.HasIndex("OrganiserId")
+                    .HasDatabaseName("ix_petitions_organiser_id");
+
+                b.HasIndex("PostId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_petitions_post_id");
+
+                b.HasIndex("ThreadId")
+                    .HasDatabaseName("ix_petitions_thread_id");
+
+                b.HasIndex("PlaceId", "Status", "ClosesAt")
+                    .HasDatabaseName("ix_petitions_place_id_status_closes_at");
+
+                b.ToTable("petitions");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PetitionSignature", b =>
+            {
+                b.Property<long>("PetitionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("petition_id");
+
+                b.Property<long>("UserId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("user_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("IncludeFlatNo")
+                    .HasColumnType("boolean")
+                    .HasColumnName("include_flat_no");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.Property<string>("SignedName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)")
+                    .HasColumnName("signed_name");
+
+                b.Property<long?>("UnitId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_id");
+
+                b.Property<DateTimeOffset?>("WithdrawnAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("withdrawn_at");
+
+                b.HasKey("PetitionId", "UserId")
+                    .HasName("pk_petition_signatures");
+
+                b.HasIndex("UnitId")
+                    .HasDatabaseName("ix_petition_signatures_unit_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_petition_signatures_user_id");
+
+                b.ToTable("petition_signatures");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PetitionUpdate", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<long>("PetitionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("petition_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_petition_updates");
+
+                b.HasIndex("PetitionId", "CreatedAt")
+                    .HasDatabaseName("ix_petition_updates_petition_id_created_at");
+
+                b.ToTable("petition_updates");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.Place", b =>
             {
                 var id = b.Property<long>("Id")
@@ -422,6 +595,12 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("rera_id");
+
+                b.Property<bool>("ResidentsEnabled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("residents_enabled");
 
                 b.Property<string>("Source")
                     .IsRequired()
@@ -1148,6 +1327,49 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                 b.ToTable("reports");
             });
 
+        modelBuilder.Entity("HouseChat.Domain.TopicPolicy", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Permission")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("permission");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.Property<string>("TopicKey")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("topic_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_topic_policies");
+
+                var index = b.HasIndex("ProjectId", "TopicKey", "Role")
+                    .IsUnique()
+                    .HasDatabaseName("ix_topic_policies_project_id_topic_key_role");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("topic_policies");
+            });
+
         modelBuilder.Entity("HouseChat.Domain.UnitClaim", b =>
             {
                 b.Property<long>("UnitId")
@@ -1333,6 +1555,70 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_merges_users_moderator_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.Petition", b =>
+            {
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("OrganiserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_petitions_users_organiser_id");
+
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany()
+                    .HasForeignKey("PlaceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_petitions_places_place_id");
+
+                b.HasOne("HouseChat.Domain.Post", null)
+                    .WithMany()
+                    .HasForeignKey("PostId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_petitions_posts_post_id");
+
+                b.HasOne("HouseChat.Domain.DiscussionThread", null)
+                    .WithMany()
+                    .HasForeignKey("ThreadId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_petitions_threads_thread_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PetitionSignature", b =>
+            {
+                b.HasOne("HouseChat.Domain.Petition", null)
+                    .WithMany()
+                    .HasForeignKey("PetitionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_petition_signatures_petitions_petition_id");
+
+                b.HasOne("HouseChat.Domain.ProjectUnit", null)
+                    .WithMany()
+                    .HasForeignKey("UnitId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_petition_signatures_project_units_unit_id");
+
+                b.HasOne("HouseChat.Domain.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_petition_signatures_users_user_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.PetitionUpdate", b =>
+            {
+                b.HasOne("HouseChat.Domain.Petition", null)
+                    .WithMany()
+                    .HasForeignKey("PetitionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_petition_updates_petitions_petition_id");
             });
 
         modelBuilder.Entity("HouseChat.Domain.Place", b =>
@@ -1611,6 +1897,15 @@ partial class HouseChatDbModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_reports_users_reporter_id");
+            });
+
+        modelBuilder.Entity("HouseChat.Domain.TopicPolicy", b =>
+            {
+                b.HasOne("HouseChat.Domain.Place", null)
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_topic_policies_places_project_id");
             });
 
         modelBuilder.Entity("HouseChat.Domain.UnitClaim", b =>

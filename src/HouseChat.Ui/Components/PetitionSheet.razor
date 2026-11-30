@@ -1,0 +1,111 @@
+@inject IPetitionService Petitions
+@inject ServiceGate Calls
+
+@* "Start a petition" from a topic chat: title, the demand, who it's addressed to, an optional closing date and who may sign
+   (the roles the policy allows). Its card is posted in this topic and it appears on the Board. *@
+<Sheet Title="Start a petition" OnClose="OnClose">
+    @if (_options is null)
+    {
+        <p class="hc-hint">Loading…</p>
+    }
+    else if (!_options.CanStart)
+    {
+        <p class="hc-hint">Your role can't start petitions here.</p>
+    }
+    else
+    {
+        <label class="hc-field">
+            <span>Title</span>
+            <input class="hc-input" maxlength="120" placeholder="Fix the leaking basement before handover" @bind="_title" @bind:event="oninput" />
+        </label>
+        <label class="hc-field">
+            <span>The demand</span>
+            <textarea class="hc-input" rows="5" maxlength="4000" placeholder="What you are asking for, and why." @bind="_body" @bind:event="oninput"></textarea>
+        </label>
+        <label class="hc-field">
+            <span>Addressed to</span>
+            <input class="hc-input" maxlength="120" placeholder="The builder, the society or MahaRERA" @bind="_to" @bind:event="oninput" />
+        </label>
+        <label class="hc-field">
+            <span>Closing date (optional)</span>
+            <input class="hc-input" type="date" min="@Tomorrow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" @bind="_closes" />
+        </label>
+        <fieldset class="hc-field-set">
+            <legend class="hc-label">Who may sign</legend>
+            <div class="hc-checks">
+                @foreach (var role in _options.SignRoles)
+                {
+                    var r = role;
+                    <label class="hc-check">
+                        <input type="checkbox" checked="@_roles.Contains(r)" @onchange="() => ToggleRole(r)" />
+                        @(Fmt.Sentence(Fmt.OpenTo([r])))
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <p class="hc-hint">Signers give their real name. Members see who signed; others see counts only.</p>
+        @if (_error is not null)
+        {
+            <p class="hc-error" role="alert">@_error</p>
+        }
+        <div class="hc-sheet-actions">
+            <button type="button" class="hc-btn" disabled="@(_busy || !Ready)" @onclick="Start">@(_busy ? "Starting…" : "Start petition")</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    [Parameter, EditorRequired] public long PlaceId { get; set; }
+    /// <summary>The topic whose chat gets the petition's card.</summary>
+    [Parameter, EditorRequired] public string ThreadKey { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<PetitionDetail> OnCreated { get; set; }
+
+    private PetitionStartOptions? _options;
+    private string _title = "";
+    private string _body = "";
+    private string _to = "";
+    private DateOnly? _closes;
+    private readonly HashSet<MembershipRole> _roles = [];
+    private bool _busy;
+    private string? _error;
+
+    private static DateOnly Tomorrow => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(Fmt.IndiaOffset).DateTime).AddDays(1);
+
+    private bool Ready => _title.Trim().Length > 0 && _body.Trim().Length > 0 && _to.Trim().Length > 0 && _roles.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _options = await Calls.RunAsync(() => Petitions.GetStartOptionsAsync(PlaceId));
+        _roles.UnionWith(_options.SignRoles);
+    }
+
+    private void ToggleRole(MembershipRole role)
+    {
+        if (!_roles.Remove(role)) _roles.Add(role);
+    }
+
+    private async Task Start()
+    {
+        if (_busy || !Ready) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            // A closing date means the end of that day in India.
+            DateTimeOffset? closes = _closes is { } d ? new DateTimeOffset(d.ToDateTime(new TimeOnly(23, 59, 59)), Fmt.IndiaOffset) : null;
+            var roles = _options!.SignRoles.Where(_roles.Contains).ToList();
+            var result = await Calls.RunAsync(() => Petitions.CreateAsync(new NewPetition(PlaceId, ThreadKey, _title, _body, _to, closes, roles)));
+            if (!result.Ok || result.Value is null)
+            {
+                _error = result.Error ?? "That didn't work. Try again.";
+                return;
+            }
+            await OnCreated.InvokeAsync(result.Value);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

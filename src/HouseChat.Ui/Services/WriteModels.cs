@@ -80,10 +80,28 @@ public sealed record MyPage(
 /// What the signed-in viewer may do on a page, to choose between the composer and "Join to take part".
 /// <see cref="CanPost"/> is true for a member of a published page. <see cref="IsClaimant"/> is true for someone who gave
 /// the flat this home page belongs to (they see the Home record tab).
+/// <para>On a project, <see cref="Topics"/> says what the viewer's role may do in each visible topic (section 3.5): Post shows the
+/// full composer, Ask only "Ask a question", Read a line like "Owners and house hunters post here". It is null on a home page,
+/// and for someone who isn't a member. <see cref="CanStartPetition"/> shows the "Start a petition" button.</para>
 /// </summary>
-public sealed record PlaceAccess(bool SignedIn, MembershipRole? Role, bool IsClaimant, bool IsPublished, bool CanPost)
+public sealed record PlaceAccess(
+    bool SignedIn,
+    MembershipRole? Role,
+    bool IsClaimant,
+    bool IsPublished,
+    bool CanPost,
+    IReadOnlyDictionary<string, TopicAccess>? Topics = null,
+    bool CanStartPetition = false)
 {
     public static readonly PlaceAccess None = new(false, null, false, true, false);
+
+    /// <summary>The viewer's permission in a topic: Post on a home page for a member, Read when it isn't known or they can't take part.</summary>
+    public TopicAccess In(string? topicKey)
+    {
+        if (!CanPost) return TopicAccess.Read;
+        if (Topics is null) return TopicAccess.Post;
+        return topicKey is not null && Topics.TryGetValue(topicKey, out var p) ? p : TopicAccess.Read;
+    }
 }
 
 /// <summary>
@@ -143,8 +161,8 @@ public sealed record HomeRecord(
 // ---------- Discussion ----------
 
 /// <summary>
-/// A top-level message. Project: <see cref="ThreadKey"/> is one of the topic keys and Kind is Comment (any topic except
-/// "reviews") or Deal (topic "deals"). Property: ThreadKey is ignored, Kind is Comment, Question or Update.
+/// A top-level message. Project: <see cref="ThreadKey"/> is one of the topic keys and Kind is Comment or Question (any topic
+/// except "reviews") or Deal (topic "deals"); where the member's role may only ask, Kind must be Question. Property: ThreadKey is ignored, Kind is Comment, Question or Update.
 /// Reviews and polls have their own calls.
 /// </summary>
 public sealed record NewPost(long PlaceId, string? ThreadKey, PostKind Kind, string Body, IReadOnlyList<PhotoUpload>? Photos = null);

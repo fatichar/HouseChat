@@ -3,6 +3,7 @@
 @inject IMembershipService Members
 @inject IDiscussionService Discussion
 @inject IPlaceEvents Events
+@inject IPostingPolicy Policy
 @inject ServiceGate Calls
 @inject IJSRuntime JS
 
@@ -11,6 +12,7 @@
 <div class="hc-room">
     <div class="hc-chat-wrap">
         <ChatView @ref="_view" Messages="_messages" Empty="@(_access.IsPublished ? Empty : "Discussion opens when the page is published.")" CanAct="_access.CanPost" VoteHint="@VoteHint" Deleted="_deleted"
+                  CanReply="CanReply" Slug="@Slug" ViewerRole="_access.Role"
                   OnReply="Reply" OnEdit="Edit" OnDelete="Delete" OnToggle="Toggle" OnVote="Vote" />
         @if (_unseen > 0)
         {
@@ -33,18 +35,33 @@
     {
         <div class="hc-composer"><div class="hc-composer-box">Discussion opens when the page is published.</div></div>
     }
-    else if (_access.CanPost)
+    else if (_access.CanPost && Access != TopicAccess.Read)
     {
-        <Composer PlaceId="PlaceId" ThreadKey="@ThreadKey" IsProject="IsProject"
+        <Composer PlaceId="PlaceId" ThreadKey="@ThreadKey" IsProject="IsProject" Access="Access"
+                  CanPetition="CanPetition" OnStartPetition="() => _petition = true"
                   ReplyTo="_replyTo" OnCancelReply="() => _replyTo = null"
                   EditTarget="_editing" OnCancelEdit="() => _editing = null"
                   OnSent="Sent" OnEdited="Edited" />
     }
+    else if (_access.CanPost)
+    {
+        @* A member whose role may only read this topic (posting policy): say who posts here instead of a composer. *@
+        <div class="hc-composer">
+            <div class="hc-composer-box hc-composer-note">
+                <span>@(_posters ?? "You can read this topic")</span>
+                @if (CanPetition) { <button type="button" class="hc-link-btn" @onclick="() => _petition = true">Start a petition</button> }
+            </div>
+        </div>
+    }
     else
     {
-        <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="IsProject" OnJoined="Joined" />
+        <JoinPanel Access="_access" PlaceId="PlaceId" IsProject="IsProject" Note="@_posters" OnJoined="Joined" />
     }
 </div>
+@if (_petition)
+{
+    <PetitionSheet PlaceId="PlaceId" ThreadKey="@ThreadKey" OnClose="() => _petition = false" OnCreated="PetitionCreated" />
+}
 
 @code {
     [Parameter, EditorRequired] public long PlaceId { get; set; }
@@ -52,6 +69,8 @@
     [Parameter, EditorRequired] public string ThreadKey { get; set; } = "";
     [Parameter] public bool IsProject { get; set; }
     [Parameter] public string Empty { get; set; } = "No messages yet. Start the conversation.";
+    /// <summary>The page's slug, for links from petition cards.</summary>
+    [Parameter] public string? Slug { get; set; }
 
     private List<ChatMessage> _messages = [];
     private readonly HashSet<long> _deleted = [];
@@ -66,10 +85,30 @@
     private IDisposable? _subscription;
     private DotNetObjectReference<ChatRoom>? _self;
 
+    private bool _petition;
+    /// <summary>"Only owners post here" for a project topic not every role may post in; null otherwise.</summary>
+    private string? _posters;
+
     private string VoteHint => _access.SignedIn ? "Join to vote" : "Sign in to vote";
+
+    /// <summary>What the viewer may do in this topic: Post, Ask (questions only) or Read.</summary>
+    private TopicAccess Access => _access.In(ThreadKey);
+
+    private bool CanPetition => IsProject && _access.CanStartPetition && ThreadKey != TopicKeys.Reviews && _access.In(ThreadKey) == TopicAccess.Post;
+
+    /// <summary>Where the member may only ask, replies go only under their own questions.</summary>
+    private bool CanReply(ChatMessage m)
+    {
+        var access = Access;
+        if (access == TopicAccess.Post) return true;
+        if (access != TopicAccess.Ask) return false;
+        var root = m.ParentId is { } pid ? _messages.Find(x => x.Id == pid) : m;
+        return root is { Mine: true, Kind: PostKind.Question };
+    }
 
     protected override async Task OnInitializedAsync()
     {
+        if (IsProject) _posters = await PostingRules.PostersAsync(Policy, PlaceId, ThreadKey);
         await Calls.RunAsync(async () =>
         {
             _access = await Members.GetAccessAsync(PlaceId);
@@ -192,6 +231,13 @@
         _unseen = 0;
         if (!_messages.Any(x => x.Id == m.Id)) _messages.Add(m);
         _scrollToNewest = true;
+    }
+
+    private async Task PetitionCreated(PetitionDetail petition)
+    {
+        _petition = false;
+        var card = await Calls.RunAsync(() => Places.GetMessageAsync(PlaceId, petition.Discussion.PostId));
+        if (card is not null) Sent(card);
     }
 
     private async Task Edited(long id)

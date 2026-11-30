@@ -2,13 +2,17 @@
 
 @* Takes the composer's place for anyone who can't post yet: sign in, or join with a role. *@
 <div class="hc-composer hc-takepart">
+    @if (Note is not null)
+    {
+        <p class="hc-takepart-note">@Note</p>
+    }
     @if (!Access.SignedIn)
     {
-        <a class="hc-btn hc-btn-wide" href="@SignInHref" data-enhance-nav="false">Sign in to take part</a>
+        <a class="hc-btn hc-btn-wide" href="@SignInHref" data-enhance-nav="false">Sign in to @Verb</a>
     }
     else
     {
-        <button type="button" class="hc-btn hc-btn-wide" disabled="@(!RendererInfo.IsInteractive)" @onclick="() => _open = true">Join to take part</button>
+        <button type="button" class="hc-btn hc-btn-wide" disabled="@(!RendererInfo.IsInteractive)" @onclick="() => _open = true">Join to @Verb</button>
     }
 </div>
 @if (_open)
@@ -21,6 +25,10 @@
     [Parameter, EditorRequired] public long PlaceId { get; set; }
     [Parameter] public bool IsProject { get; set; }
     [Parameter] public EventCallback<JoinOutcome> OnJoined { get; set; }
+    /// <summary>A quiet line above the button, such as who posts in this topic.</summary>
+    [Parameter] public string? Note { get; set; }
+    /// <summary>What joining lets you do: "take part" (default) or "sign".</summary>
+    [Parameter] public string Verb { get; set; } = "take part";
 
     private bool _open;
 

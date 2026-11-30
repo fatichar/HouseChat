@@ -20,6 +20,10 @@ public static class Fmt
 
     public static string SectionUrl(string slug, string section) => $"{PlaceUrl(slug)}/{section}";
 
+    public static string BoardUrl(string slug) => $"{PlaceUrl(slug)}/board";
+
+    public static string PetitionUrl(string slug, long id) => $"{BoardUrl(slug)}/{id}";
+
     public static string Day(DateOnly day, DateTimeOffset? now = null)
     {
         var today = DateOnly.FromDateTime((now ?? DateTimeOffset.UtcNow).ToOffset(IndiaOffset).DateTime);
@@ -45,6 +49,12 @@ public static class Fmt
     public static string ShortMonth(DateOnly d) => d.ToString("MMM yy", India);
 
     public static string Date(DateTimeOffset d) => d.ToString("d MMM yyyy", India);
+
+    /// <summary>"2 Dec 2026" in India time, for petition dates (a closing date is the end of a day in India).</summary>
+    public static string DateIst(DateTimeOffset d) => Date(d.ToOffset(IndiaOffset));
+
+    /// <summary>"2 Dec" in India time, for closing dates.</summary>
+    public static string ShortDate(DateTimeOffset d) => d.ToOffset(IndiaOffset).ToString("d MMM", India);
 
     public static string Count(int n) => n.ToString("N0", India);
 
@@ -88,6 +98,41 @@ public static class Fmt
         _ => role.ToString(),
     };
 
+    /// <summary>Who may sign a petition, as its card says: "owners of flats, tenants / residents and prospective buyers".</summary>
+    public static string OpenTo(IReadOnlyList<MembershipRole> roles)
+    {
+        var names = roles.Select(r => r == MembershipRole.Buyer ? "owners of flats" : RolePlural(r, 2)).ToList();
+        return names.Count switch { 0 => "nobody", 1 => names[0], _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}" };
+    }
+
+    /// <summary>The same text with a capital first letter, for a label that starts a line ("Owners of flats").</summary>
+    public static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>Who posts in a topic, for the line that replaces the composer: "Only owners and builder reps post here".</summary>
+    public static string Posters(IReadOnlyList<MembershipRole> roles)
+    {
+        var names = roles.Select(r => r switch
+        {
+            MembershipRole.Buyer => "owners",
+            MembershipRole.Tenant => "residents",
+            _ => RolePlural(r, 2),
+        }).ToList();
+        return names.Count switch
+        {
+            0 => "Nobody posts here for now",
+            1 => $"Only {names[0]} post here",
+            _ => $"Only {string.Join(", ", names.Take(names.Count - 1))} and {names[^1]} post here",
+        };
+    }
+
+    public static string PetitionState(PetitionStatus s) => s switch
+    {
+        PetitionStatus.Open => "Open",
+        PetitionStatus.Closed => "Closed",
+        PetitionStatus.Removed => "Removed",
+        _ => "Draft",
+    };
+
     public static string Official(OfficialKind kind) => kind == OfficialKind.Owner ? "Verified owner" : "Builder official";
 
     public static string Responds(OfficialKind kind) => kind == OfficialKind.Owner ? "Verified owner responds here" : "Builder responds here";
@@ -99,6 +144,7 @@ public static class Fmt
         PostKind.Update => "Update",
         PostKind.Deal => "Group deal",
         PostKind.Poll => "Poll",
+        PostKind.Petition => "Petition",
         _ => "",
     };
 

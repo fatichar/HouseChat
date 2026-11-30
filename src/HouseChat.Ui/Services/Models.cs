@@ -166,7 +166,7 @@ public sealed record PostView(
 /// One message in a chat-style topic. Replies are messages too, quoting what they answer; <see cref="ParentId"/> is the
 /// top-level message a reply answers (reply to <c>ParentId ?? Id</c>). <see cref="Mine"/> and <see cref="MyReactions"/>
 /// describe the signed-in viewer, to show edit/delete and highlighted reaction buttons. <see cref="ThreadKey"/> is the topic the
-/// message is in, so a live chat can tell whether an event on its page belongs to it. A <see cref="Deleted"/> message is a
+/// message is in, so a live chat can tell whether an event on its page belongs to it. For a petition card (Kind = Petition) <see cref="Petition"/> carries the live counts. A <see cref="Deleted"/> message is a
 /// placeholder ("Message deleted") that keeps its place and author; its body, photos, poll, quote and reactions are left out.
 /// </summary>
 public sealed record ChatMessage(
@@ -186,7 +186,8 @@ public sealed record ChatMessage(
     bool Mine = false,
     IReadOnlyList<ReactionType>? MyReactions = null,
     string? ThreadKey = null,
-    bool Deleted = false);
+    bool Deleted = false,
+    PetitionCard? Petition = null);
 
 /// <summary>
 /// A poll in a chat message. Tallies are null when the poll hides them (before the viewer has voted, unless the poll shows them).

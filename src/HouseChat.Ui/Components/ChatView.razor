@@ -45,13 +45,20 @@
                         {
                             <span class="hc-stars" aria-label="@rating out of 5">@Fmt.Stars(rating)</span>
                         }
-                        else if (m.Kind is PostKind.Question or PostKind.Update or PostKind.Deal)
+                        else if (m.Kind is PostKind.Question or PostKind.Update or PostKind.Deal or PostKind.Petition)
                         {
                             <span class="hc-kind">@Fmt.Kind(m.Kind)</span>
                         }
                     </div>
                     <MessagePhotos Photos="m.Photos" />
-                    <p class="hc-text">@m.Body</p>
+                    @if (m.Petition is { } card)
+                    {
+                        <PetitionCardView Card="card" Slug="@Slug" ViewerRole="ViewerRole" />
+                    }
+                    else
+                    {
+                        <p class="hc-text">@m.Body</p>
+                    }
                     @if (m.Poll is { } poll)
                     {
                         <PollBlock Poll="poll" Key="m.Id" CanVote="CanAct" Hint="@VoteHint" OnVote="ids => OnVote.InvokeAsync((m, ids))" />
@@ -79,8 +86,11 @@
                             @{ var helpful = mine.Contains(ReactionType.Helpful); }
                             <button type="button" class="hc-act @(helpful ? "on" : "")" aria-pressed="@(helpful ? "true" : "false")"
                                     @onclick="() => OnToggle.InvokeAsync((m, ReactionType.Helpful))">Helpful@(m.Helpful > 0 ? $" · {m.Helpful}" : "")</button>
-                            <button type="button" class="hc-act" @onclick="() => OnReply.InvokeAsync(m)">Reply</button>
-                            @if (m.Mine)
+                            @if (CanReply?.Invoke(m) ?? true)
+                            {
+                                <button type="button" class="hc-act" @onclick="() => OnReply.InvokeAsync(m)">Reply</button>
+                            }
+                            @if (m.Mine && m.Kind != PostKind.Petition)
                             {
                                 @if (m.Kind is not (PostKind.Poll or PostKind.Review))
                                 {
@@ -118,6 +128,12 @@
     [Parameter] public string VoteHint { get; set; } = "Sign in to vote";
     /// <summary>Messages deleted while the chat was open: shown as "Message deleted", like those that arrive deleted (<see cref="ChatMessage.Deleted"/>).</summary>
     [Parameter] public IReadOnlySet<long>? Deleted { get; set; }
+    /// <summary>Whether the viewer may reply to a message (posting policy: where they may only ask, only under their own questions). Null: always.</summary>
+    [Parameter] public Func<ChatMessage, bool>? CanReply { get; set; }
+    /// <summary>The page's slug, for links from petition cards to the petition page.</summary>
+    [Parameter] public string? Slug { get; set; }
+    /// <summary>The viewer's role on the page, so a petition card offers "Sign" only to those it is open to.</summary>
+    [Parameter] public MembershipRole? ViewerRole { get; set; }
     [Parameter] public EventCallback<ChatMessage> OnReply { get; set; }
     [Parameter] public EventCallback<ChatMessage> OnEdit { get; set; }
     [Parameter] public EventCallback<ChatMessage> OnDelete { get; set; }

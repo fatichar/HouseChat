@@ -23,10 +23,10 @@ public partial class PollTests(SampleFixture fx) : IClassFixture<SampleFixture>
         return user;
     }
 
-    /// <summary>A poll message in the place's general topic, with options in the given order.</summary>
+    /// <summary>A poll message in the place's House hunters topic, with options in the given order.</summary>
     private static async Task<long> NewPollAsync(HouseChatDb db, Place place, User author, bool multi, DateTimeOffset? closesAt, bool showBefore, params string[] options)
     {
-        var thread = await db.Threads.SingleAsync(t => t.PlaceId == place.Id && t.Key == "general");
+        var thread = await db.Threads.SingleAsync(t => t.PlaceId == place.Id && t.Key == "house-hunters");
         var post = new Post { ThreadId = thread.Id, PlaceId = place.Id, UserId = author.Id, Kind = PostKind.Poll, Body = "A question?" };
         post.Poll = new Poll { AllowMultiple = multi, ClosesAt = closesAt, ShowResultsBeforeVote = showBefore };
         for (var i = 0; i < options.Length; i++) post.Poll.Options.Add(new PollOption { Text = options[i], Sort = i });
@@ -40,7 +40,7 @@ public partial class PollTests(SampleFixture fx) : IClassFixture<SampleFixture>
 
     private static async Task<PollView> ChatPollAsync(HouseChatDb db, Place place, long postId)
     {
-        var chat = await new PlaceService(db).GetChatAsync(place.Id, "general");
+        var chat = await new PlaceService(db).GetChatAsync(place.Id, "house-hunters");
         return chat.Single(m => m.Id == postId).Poll ?? throw new InvalidOperationException("Not a poll");
     }
 
@@ -49,7 +49,7 @@ public partial class PollTests(SampleFixture fx) : IClassFixture<SampleFixture>
     {
         await using var db = fx.Pg.NewDb();
         var place = await PlaceAsync(db);
-        var msg = (await new PlaceService(db).GetChatAsync(place.Id, "general")).Single(m => m.Body.StartsWith("Which slot", StringComparison.Ordinal));
+        var msg = (await new PlaceService(db).GetChatAsync(place.Id, "house-hunters")).Single(m => m.Body.StartsWith("Which slot", StringComparison.Ordinal));
         Assert.NotNull(msg.Poll);
         Assert.False(msg.Poll!.AllowMultiple);
         Assert.Equal(["Saturday morning", "Sunday morning", "Weekday evening"], msg.Poll.Options.Select(o => o.Text));

@@ -100,6 +100,6 @@ public class CanonicalKeyTests
         Assert.Equal("rera:P52100000001", p.CanonicalKey);
         Assert.Equal("riverstone-heights-kharadi", p.PublicSlug);
         Assert.True(p.Verified);
-        Assert.Equal(["general", "progress", "deals", "issues", "reviews"], p.Threads.Select(t => t.Key));
+        Assert.Equal(["owners", "house-hunters", "progress", "deals", "issues", "reviews", "residents"], p.Threads.Select(t => t.Key));
     }
 }

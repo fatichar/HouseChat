@@ -1,0 +1,49 @@
+@* A petition's card inside its topic chat: title, who it's addressed to and who may sign, the live count, and Sign or View. *@
+<div class="hc-pcard @(Card.Status == PetitionStatus.Open ? "" : "is-closed")">
+    @if (Slug is not null)
+    {
+        <a class="hc-pcard-title" href="@Fmt.PetitionUrl(Slug, Card.PetitionId)">@Card.Title</a>
+    }
+    else
+    {
+        <span class="hc-pcard-title">@Card.Title</span>
+    }
+    <p class="hc-pcard-line">To: @Card.AddressedTo</p>
+    @if (Card.AllowedRoles is { Count: > 0 } roles)
+    {
+        <p class="hc-pcard-line">Open to: @Fmt.OpenTo(roles)</p>
+    }
+    @if (Card.Status != PetitionStatus.Open)
+    {
+        <p class="hc-pcard-line hc-pcard-outcome">Closed@(Card.Outcome is { } o ? $" · {o}" : "")</p>
+    }
+    else if (Card.ClosesAt is { } closes)
+    {
+        <p class="hc-pcard-line">Closes @Fmt.DateIst(closes)</p>
+    }
+    <div class="hc-pcard-foot">
+        <span class="hc-pcard-count"><strong>@Fmt.Count(Card.Signed)</strong> signed</span>
+        @if (Card.SignedByMe) { <span class="hc-badge">You signed</span> }
+        @if (Slug is not null)
+        {
+            @if (CanSign)
+            {
+                <a class="hc-btn hc-btn-small" href="@($"{Fmt.PetitionUrl(Slug, Card.PetitionId)}?sign=1")">Sign</a>
+            }
+            else
+            {
+                <a class="hc-btn hc-btn-small hc-btn-quiet" href="@Fmt.PetitionUrl(Slug, Card.PetitionId)">View</a>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PetitionCard Card { get; set; } = default!;
+    [Parameter] public string? Slug { get; set; }
+    [Parameter] public MembershipRole? ViewerRole { get; set; }
+
+    /// <summary>Open, not signed yet, and the viewer's role is one it is open to. Everyone else gets View (the page explains why not).</summary>
+    private bool CanSign => Card.Status == PetitionStatus.Open && !Card.SignedByMe
+        && ViewerRole is { } r && Card.AllowedRoles?.Contains(r) == true;
+}

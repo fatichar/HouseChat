@@ -7,10 +7,12 @@ using Microsoft.EntityFrameworkCore;
 namespace HouseChat.Web.Services;
 
 /// <summary>
-/// Posting, replying, reviewing, reacting and polls. A member of a published page may do all of these; everything is
-/// checked here against the signed-in member, and each success publishes a live-update event once it is saved.
+/// Posting, replying, reviewing, reacting and polls. A member of a published page may take part; on a project, what their role may
+/// do in each topic is the posting policy (section 3.5): Post = messages, replies, polls, deals; Ask = questions only, and replies
+/// under their own questions; Read = nothing. Reactions and votes are not policy-bound, and nor is editing or deleting your own message.
+/// Everything is checked here against the signed-in member, and each success publishes a live-update event once it is saved.
 /// </summary>
-public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEvents events, MediaStore media, IPlaceService places) : IDiscussionService
+public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEvents events, MediaStore media, IPlaceService places, IPostingPolicy policy) : IDiscussionService
 {
     public const int MaxBodyLength = 2000;
     public const int MaxPhotosPerPost = 4;
@@ -39,6 +41,7 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
 
         var (thread, problem) = await ThreadForAsync(place, post.ThreadKey, post.Kind, ct);
         if (thread is null) return WriteResults.Fail<ChatMessage>(problem!);
+        if (await NotAllowedAsync(uid, place, thread, post.Kind, parent: null, ct) is { } denied) return WriteResults.Fail<ChatMessage>(denied);
 
         var entity = new Post { ThreadId = thread.Id, PlaceId = place.Id, UserId = uid, Kind = post.Kind, Body = body };
         return await SaveNewAsync(entity, post.Photos, PlaceEventKind.PostAdded, ct);
@@ -58,6 +61,9 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
         var body = Body(reply.Body);
         if (body is null) return WriteResults.Fail<ChatMessage>(Invalid($"Write 1 to {MaxBodyLength} characters."));
         if (PhotoProblem(reply.Photos, 0) is { } photoProblem) return WriteResults.Fail<ChatMessage>(photoProblem);
+
+        var parentThread = await db.Threads.AsNoTracking().FirstAsync(t => t.Id == parent.ThreadId, ct);
+        if (await NotAllowedAsync(uid, place, parentThread, PostKind.Comment, parent, ct) is { } denied) return WriteResults.Fail<ChatMessage>(denied);
 
         var entity = new Post { ThreadId = parent.ThreadId, PlaceId = place.Id, UserId = uid, ParentId = parent.Id, Kind = PostKind.Comment, Body = body };
         return await SaveNewAsync(entity, reply.Photos, PlaceEventKind.PostAdded, ct);
@@ -89,9 +95,11 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
                 return await SaveEditedAsync(existing, review.Photos, ct);
             }
 
-            var threadKey = place.Kind == PlaceKind.Project ? "reviews" : "main";
+            var threadKey = place.Kind == PlaceKind.Project ? TopicKeys.Reviews : "main";
             var thread = await db.Threads.FirstOrDefaultAsync(t => t.PlaceId == place.Id && t.Key == threadKey, ct);
             if (thread is null) return WriteResults.Fail<ChatMessage>(Gate.Missing);
+            // Editing your own review is always fine; writing a first one follows the policy.
+            if (await NotAllowedAsync(uid, place, thread, PostKind.Review, parent: null, ct) is { } denied) return WriteResults.Fail<ChatMessage>(denied);
             var entity = new Post { ThreadId = thread.Id, PlaceId = place.Id, UserId = uid, Kind = PostKind.Review, Rating = review.Rating, Body = body };
             try
             {
@@ -114,6 +122,7 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
         if (await Gate.TakePartAsync(db, uid, place, ct) is { } blocked) return blocked;
         if (post.Kind == PostKind.Review) return Invalid("Edit a review from the review form, to keep its rating.");
         if (post.Kind == PostKind.Poll) return Invalid("A poll's question can't change once people may have voted.");
+        if (post.Kind == PostKind.Petition) return Invalid("A petition's card follows the petition. Post an update on the petition instead.");
         var text = Body(body);
         if (text is null) return Invalid($"Write 1 to {MaxBodyLength} characters.");
         post.Body = text;
@@ -130,6 +139,8 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
         var (post, place, fail) = await OwnPostAsync(uid, postId, ct);
         if (fail is not null || post is null || place is null) return fail!;
         if (!place.IsPublished) return Gate.Closed;
+        // The card goes with its petition (closing keeps it, a moderator's removal deletes it): never on its own, which would orphan the petition's discussion.
+        if (post.Kind == PostKind.Petition) return Invalid("A petition's card stays while the petition is on the Board. Close the petition instead.");
         post.DeletedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         events.Publish(new PlaceEvent(PlaceEventKind.PostDeleted, post.PlaceId, post.Id));
@@ -197,9 +208,11 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
 
         var (thread, problem) = await ThreadForAsync(place, poll.ThreadKey, PostKind.Poll, ct);
         if (thread is null) return WriteResults.Fail<ChatMessage>(problem!);
+        if (await NotAllowedAsync(uid, place, thread, PostKind.Poll, parent: null, ct) is { } denied) return WriteResults.Fail<ChatMessage>(denied);
 
         var entity = new Post { ThreadId = thread.Id, PlaceId = place.Id, UserId = uid, Kind = PostKind.Poll, Body = question };
-        entity.Poll = new Poll { AllowMultiple = poll.AllowMultiple, ClosesAt = poll.ClosesAt, ShowResultsBeforeVote = poll.ShowResultsBeforeVote };
+        // Npgsql only writes a UTC offset to timestamptz; the browser sends local time (+05:30).
+        entity.Poll = new Poll { AllowMultiple = poll.AllowMultiple, ClosesAt = poll.ClosesAt?.ToUniversalTime(), ShowResultsBeforeVote = poll.ShowResultsBeforeVote };
         for (var i = 0; i < options.Count; i++) entity.Poll.Options.Add(new PollOption { Text = options[i], Sort = i });
         return await SaveNewAsync(entity, null, PlaceEventKind.PostAdded, ct);
     }
@@ -237,6 +250,30 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
         return photos.Any(p => p.Caption.Length > 120) ? Invalid("Captions can be up to 120 characters.") : null;
     }
 
+    /// <summary>
+    /// The posting policy for a message in a project topic; null when it is allowed (always on a home page). Post allows everything;
+    /// Ask allows a top-level <see cref="PostKind.Question"/> and a reply under a question the member asked themselves; Read allows
+    /// nothing. The Residents topic is closed to everyone until the project is ready to move or a moderator turned it on.
+    /// </summary>
+    private async Task<WriteResult?> NotAllowedAsync(long uid, Place place, DiscussionThread thread, PostKind kind, Post? parent, CancellationToken ct)
+    {
+        if (place.Kind != PlaceKind.Project) return null;
+        if (thread.Key == TopicKeys.Residents && !place.ResidentsOpen) return new WriteResult(WriteStatus.Forbidden, "Residents opens once the project is ready to move.");
+        var role = (await Gate.MembershipAsync(db, uid, place.Id, ct))?.Role;
+        if (role is null) return Gate.NeedMembership;
+        var permission = await policy.PermissionAsync(place.Id, thread.Key, role.Value, ct);
+        var ask = parent is null ? kind == PostKind.Question : parent.Kind == PostKind.Question && parent.UserId == uid;
+        return permission switch
+        {
+            TopicAccess.Post => null,
+            TopicAccess.Ask when ask => null,
+            TopicAccess.Ask => new WriteResult(WriteStatus.Forbidden, parent is null
+                ? $"You can ask questions in {thread.Title}, but not post other messages."
+                : $"In {thread.Title} you can reply under your own questions only."),
+            _ => new WriteResult(WriteStatus.Forbidden, $"{thread.Title} is read only for your role."),
+        };
+    }
+
     /// <summary>The thread a new top-level message goes in, or why it can't.</summary>
     private async Task<(DiscussionThread? Thread, WriteResult? Problem)> ThreadForAsync(Place place, string? key, PostKind kind, CancellationToken ct)
     {
@@ -250,7 +287,8 @@ public sealed class DiscussionService(HouseChatDb db, ICurrentUser me, IPlaceEve
         {
             threadKey = key ?? "";
             if (threadKey == "reviews") return (null, Invalid("Reviews are written with the review form."));
-            if (kind is not (PostKind.Comment or PostKind.Deal or PostKind.Poll)) return (null, Invalid("That kind of message isn't allowed here."));
+            if (kind == PostKind.Petition) return (null, Invalid("Start a petition from the Board."));
+            if (kind is not (PostKind.Comment or PostKind.Question or PostKind.Deal or PostKind.Poll)) return (null, Invalid("That kind of message isn't allowed here."));
             if (kind == PostKind.Deal && threadKey != "deals") return (null, Invalid("Group deals go in the Group deals topic."));
         }
         var thread = await db.Threads.FirstOrDefaultAsync(t => t.PlaceId == place.Id && t.Key == threadKey, ct);

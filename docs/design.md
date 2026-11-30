@@ -41,7 +41,7 @@ The problem it fixes: portals like 99acres make one page per *ad*. The sample 99
 ## 3. Information architecture
 
 ```
-Locality ── Project (society / township)  ── one page, 5 fixed topic threads
+Locality ── Project (society / township)  ── one page, fixed topic threads + a Board of petitions
                  └── Property (a flat)    ── one page, 1 thread with tagged posts
           └── Property (independent house / plot, later)
 ```
@@ -50,7 +50,7 @@ Locality ── Project (society / township)  ── one page, 5 fixed topic thr
 
 | Page | Threads | Why |
 |---|---|---|
-| Project | General · Construction and handover · Group deals · Issues and maintenance · Reviews | Enough traffic to need separation. The set is fixed so users can't fragment it. |
+| Project | Owners · House hunters · Construction and handover · Group deals · Issues and maintenance · Reviews · Residents (after possession), plus the Board (section 3.5) | Enough traffic to need separation. The set is fixed so users can't fragment it. |
 | Property | One "Discussion" thread. Posts are tagged review, question, update, or comment, with filter chips. | Low traffic. Splitting it would leave empty rooms. |
 
 - **Reviews:** one rated review (1 to 5 stars) per user per page. Users can edit their review but can't stack a second one.
@@ -62,7 +62,7 @@ Locality ── Project (society / township)  ── one page, 5 fixed topic thr
 The approved mockups are from the 2026-11-29 discussion; the chat-first layout was approved the same day.
 
 1. **Feed:** two top-level views, Projects and Homes, never mixed (a home belongs to a project, so mixing repeats places). Filters under either: stage (Under construction, Ready to move) and locality. Cards show a title band in the place's colour, status chips, counts, and the latest post. Search covers name, locality, builder, and RERA number. Cards sit in columns on wide screens.
-2. **Project:** arriving at `/p/{slug}` shows the full header (cover, RERA badge, possession, % built, rating) above tabs Discuss · Details · Units · People. Discuss lists the five topics like a chat list (latest message, time, count). Opening a tab or topic collapses the header into a one-line bar with ← back and ⓘ details.
+2. **Project:** arriving at `/p/{slug}` shows the full header (cover, RERA badge, possession, % built, rating) above tabs Discuss · Details · Units · People. Discuss shows the Board ("Board · 2 open") above the topics, listed like a chat list (latest message, time, count). Opening a tab or topic collapses the header into a one-line bar with ← back and ⓘ details.
 3. **Topic chat** (`/p/{slug}/t/{topic}`): full-screen, WhatsApp-style. Oldest at the top, newest at the bottom, opened scrolled to the bottom; day separators; a reply is a new message quoting what it answers; composer pinned at the bottom. Reviews are the exception: rated cards, most helpful first.
 4. **Property:** same two states as a project. Both kinds of page open with a swipeable photo carousel (back button over the photos). `/p/{slug}` shows the full header ("Tower C · floor 12 · 3 BHK", never the flat number), tabs Discuss · Details · People, and the latest few messages. Opening a tab collapses the header; Discuss becomes the full-screen chat.
 5. **Layout by width:** phone, one column. From 768px, the feed list sits on the left as a chat list (WhatsApp Web). From 1100px, a third column on the right shows the page's summary and links, replacing ⓘ.
@@ -98,6 +98,44 @@ The approved mockups are from the 2026-11-29 discussion; the chat-first layout w
 | Amenities | Collapsed checklist | n/a (inherits) |
 
 Each group is a collapsed `<details>` section. Every fact shows where it came from: "From MahaRERA, 2026-10-14", or "Added by @user".
+
+### 3.5 Topics, posting policy and petitions (decided 2026-11-30)
+
+**Topics.** General is split in two, because owners and people considering buying need different conversations:
+- **Owners:** owners of flats (role existing buyer; self-declared for now, until claim verification is built).
+- **House hunters:** people considering buying, answered by owners and residents. It's the only topic brokers and bank / finance can post in, and they're labelled there. Offers and listings stay out of scope.
+- **Residents:** owner-occupiers and tenants together, for daily life. It appears once the project's stage is Ready to move, or when a moderator turns it on for a project handing over in phases.
+- Existing General posts move to Owners if the author is an existing buyer, otherwise to House hunters.
+
+**Everyone can read every topic. Who can post where is a policy, not code.** Each cell is *post*, *questions only*, or *read only*. The defaults:
+
+| Topic | Existing buyer | Tenant / resident | Prospective buyer | Builder rep | Broker | Bank / finance |
+|---|---|---|---|---|---|---|
+| Owners | post | | | | | |
+| House hunters | post | post | post | post | post | post |
+| Construction and handover | post | | questions only | post | | |
+| Group deals | post | post | | | | |
+| Issues and maintenance | post | post | | post | | |
+| Reviews | post | post | | | | |
+| Residents | post | post | | post | | |
+| Start a petition | ✓ | | | | | |
+| May sign a petition (the most an organiser can allow) | ✓ | ✓ | ✓ | | | |
+
+- Moderators change the policy at any time in the console (`/admin/policy`): a grid of topic × role, click a cell to cycle. Replies follow the same rule as posts. A change applies at once; existing posts stay.
+- The policy table carries an optional project id, so a later per-project override (perhaps set by a project's own admin) needs no schema change. For now there is only the global policy.
+- Property pages keep their single Discussion thread, open to any member.
+- **Questions only** means: a top-level question in that topic, and replies under the member's own questions. No other messages, polls, deals or replies. Reactions and poll votes are open to every member, and editing or deleting your own message is never blocked by a later policy change.
+- Residents opens when the stage is Ready to move or Occupied, or when a moderator ticks "Residents topic" on the project. Until then it is hidden and can't be posted in.
+- The old `/p/{slug}/t/general` link redirects to Owners, because a link can't tell which half it meant.
+
+**The Board: petitions only.** A list, not a chat: no composer, only signing. It sits at the top of a project's Discuss tab, showing open petitions (nearest deadline first) and then recently closed ones with their outcome. Polls stay in the chats.
+- **Starting one:** from a topic chat, by a role the policy allows (by default, existing buyers). The organiser gives a title, the demand, who it's addressed to (for example the builder, the society or MahaRERA), an optional closing date, and **who may sign**, chosen from the roles the policy allows (by default existing buyers, tenants / residents and prospective buyers). Builder reps, brokers and bank / finance never sign. The card reads "Open to: owners of flats".
+- **Discussion:** creating a petition posts a card in that topic chat; replies there quote it. The petition links to that discussion ("12 replies in Construction and handover"), so there's no thread per petition.
+- **Signing needs a real name.** The signing sheet asks for a full name (pre-filled from the display name) and a tick: "This is my real name. Members of this project will see it with the petition." The name is stored on the signature, so a later display-name change doesn't alter it. A second tick, off by default, lets the signer include their flat number in the organiser's export. A signer can withdraw while the petition is open.
+- **Who sees what:** members of the project see signers' names with tower and floor band. Everyone else sees counts only: "48 signed · 35 owners covering 31 flats". A flat counts once however many co-owners sign. The flat number never appears on a page.
+- **Export:** the organiser downloads the signature list (name, role, tower, floor band, and flat number only for signers who allowed it) to send.
+- **Lifecycle:** draft → open → closed, with an outcome ("Sent to builder on 2 Dec", "Builder replied", "Filed with MahaRERA"). Only the organiser posts short status updates on the petition. Moderators can close or remove one that breaks the rules.
+- **Weight without ID checks (for now):** Google sign-in proves only an account; phone sign-in and claim verification (both later) make signatures stronger. The flats-covered count is the main guard against padding.
 
 ## 4. Domain model
 
@@ -145,6 +183,15 @@ posts            id, thread_id, place_id, user_id, parent_id,
                  body, rating (1..5, reviews only), created_at, edited_at, deleted_at
                  UNIQUE(place_id, user_id) WHERE kind = 'review' AND parent_id IS NULL
 reactions        post_id, user_id, type ('helpful' | 'join')  PK(post_id, user_id, type)
+
+topic_policies   project_id (nullable: null = global), topic_key, role, permission ('post' | 'ask' | 'read')
+                 UNIQUE(project_id, topic_key, role)   -- topic_key also covers 'petition.start' and 'petition.sign'
+petitions        id, place_id, thread_id (where its card is posted), post_id (the card), organiser_id,
+                 title, body, addressed_to, closes_at, allowed_roles, status ('draft' | 'open' | 'closed' | 'removed'),
+                 outcome, created_at, closed_at
+petition_signatures petition_id, user_id, signed_name, role (at signing), unit_id (nullable, from an accepted claim),
+                 include_flat_no, created_at, withdrawn_at        PK(petition_id, user_id)
+petition_updates id, petition_id, body, created_at                -- organiser only
 
 reports          id, reporter_id, kind ('duplicate' | 'abuse' | 'wrong_info'),
                  place_id, other_place_id (duplicates), post_id (abuse), note,
@@ -321,6 +368,7 @@ docker compose:
 | M0 | Solution skeleton, Docker Compose, CI, Postgres migrations, canonical-key library with tests |
 | M1 | Read-only site: feed, search, project and property pages from seeded data. Built with a made-up development sample (`src/HouseChat.Web/seed/sample-pune.json`); the real hand-curated Kharadi file uses the same seed format |
 | M2 | Google sign-in (Firebase), editable display name, join with role, unit list and private home pages (section 3.4), post, reply, helpful reactions, reviews, group deals, polls, member photos, live updates |
+| M2.5 | Topics split (Owners, House hunters, Residents), the posting policy and its console grid, the Board and petitions (section 3.5) |
 | M3 | Add a place with live duplicate check; flats under projects; privacy rules enforced and tested |
 | M4 | Reports, moderator queue, merge with redirects |
 | M5 | MahaRERA ingest for the launch micro-markets, PWA install, deploy to VPS, soft launch |
@@ -331,6 +379,9 @@ docker compose:
 | Topic | Decision |
 |---|---|
 | Threads | Hybrid: fixed topics for projects, single thread for properties |
+| Topics | General split into Owners and House hunters; Residents added once possession starts |
+| Posting policy | Everyone reads everything; who posts where is a topic × role grid moderators edit at any time; per-project overrides later |
+| Petitions | A Board of petitions only (no chat, no polls); organiser picks who may sign; real names, seen by members; the public sees counts |
 | Photos | Carousel on every project and home page; photos allowed in chat messages and reviews |
 | Data entry | Real places are entered through the moderator console or its import, never committed as code |
 | Phases | One page per society; each MahaRERA registration (phase) is linked to it (`project_registrations`, RERA number UNIQUE) |

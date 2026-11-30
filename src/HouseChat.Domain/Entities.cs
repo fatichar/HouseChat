@@ -314,3 +314,63 @@ public class HomePhoto
     public long? AddedById { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// One cell of the posting policy (section 3.5): what a role may do in a topic. <see cref="ProjectId"/> null is the global
+/// policy; a row with a project id overrides that one cell for that project. UNIQUE(project_id, topic_key, role), NULLs not distinct.
+/// <see cref="TopicKey"/> is a topic key or <see cref="TopicKeys.PetitionStart"/> / <see cref="TopicKeys.PetitionSign"/>.
+/// </summary>
+public class TopicPolicy
+{
+    public long Id { get; set; }
+    public long? ProjectId { get; set; }
+    public required string TopicKey { get; set; }
+    public MembershipRole Role { get; set; }
+    public TopicAccess Permission { get; set; }
+}
+
+/// <summary>A petition on a project's Board. Its card is a post in a topic thread (<see cref="PostId"/>); replies there are the discussion.</summary>
+public class Petition
+{
+    public long Id { get; set; }
+    public long PlaceId { get; set; }
+    public long ThreadId { get; set; }
+    public long PostId { get; set; }
+    public long OrganiserId { get; set; }
+    public required string Title { get; set; }
+    public required string Body { get; set; }
+    public required string AddressedTo { get; set; }
+    public DateTimeOffset? ClosesAt { get; set; }
+    /// <summary>The roles who may sign, chosen by the organiser from what the policy allows. Never builder rep, broker or finance.</summary>
+    public List<MembershipRole> AllowedRoles { get; set; } = [];
+    public PetitionStatus Status { get; set; } = PetitionStatus.Open;
+    public string? Outcome { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ClosedAt { get; set; }
+}
+
+/// <summary>
+/// One person's signature. The name is the one they typed when signing (kept even if the display name changes later).
+/// <see cref="UnitId"/> comes from their accepted flat claim, if any; it feeds "flats covered" and, only when
+/// <see cref="IncludeFlatNo"/> is set, the organiser's export. A withdrawn signature keeps its row (<see cref="WithdrawnAt"/>).
+/// </summary>
+public class PetitionSignature
+{
+    public long PetitionId { get; set; }
+    public long UserId { get; set; }
+    public required string SignedName { get; set; }
+    public MembershipRole Role { get; set; }
+    public long? UnitId { get; set; }
+    public bool IncludeFlatNo { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? WithdrawnAt { get; set; }
+}
+
+/// <summary>A short status update on a petition ("Sent to builder on 2 Dec"). Organiser only.</summary>
+public class PetitionUpdate
+{
+    public long Id { get; set; }
+    public long PetitionId { get; set; }
+    public required string Body { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}

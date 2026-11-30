@@ -192,7 +192,7 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
         Assert.Equal("62%", p.WorkDone?.Value);
         Assert.Equal(3, p.UnitCount);
         Assert.Equal([OfficialKind.Builder], p.Officials);
-        Assert.Equal(["general", "progress", "deals", "issues", "reviews"], p.Threads.Select(t => t.Key));
+        Assert.Equal(["owners", "house-hunters", "progress", "deals", "issues", "reviews"], p.Threads.Select(t => t.Key));
         Assert.Equal(4, p.Threads.Single(t => t.Key == "progress").PostCount);
         Assert.Equal(["Overview", "Construction", "Legal", "Amenities"], p.Facts.Select(g => g.Name));
     }
@@ -326,12 +326,12 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
             // Write-side read models, for a signed-out viewer and for a member of the page.
             var firstMessage = await db.Posts.Where(p => p.PlaceId == f.Id && p.DeletedAt == null).Select(p => (long?)p.Id).FirstOrDefaultAsync();
             if (firstMessage is { } mid) outputs.Add((object?)await places.GetMessageAsync(f.Id, mid) ?? "none");
-            outputs.Add(await new MembershipService(db, new FixedUser(null)).GetAccessAsync(f.Id));
+            outputs.Add(await new MembershipService(db, new FixedUser(null), fx.Pg.NewPolicy()).GetAccessAsync(f.Id));
             var member = await db.Memberships.Where(m => m.PlaceId == f.Id).Select(m => (long?)m.UserId).FirstOrDefaultAsync();
             if (member is { } uid)
             {
                 var asMember = new FixedUser(uid);
-                outputs.Add(await new MembershipService(db, asMember).GetAccessAsync(f.Id));
+                outputs.Add(await new MembershipService(db, asMember, fx.Pg.NewPolicy()).GetAccessAsync(f.Id));
                 outputs.Add(await new ProfileService(db, asMember).GetMyPagesAsync());
                 outputs.Add((object?)await new HomeService(db, asMember, new Web.Admin.MediaStore(Path.Combine(Path.GetTempPath(), "hc-readside"))).GetAsync(f.Id) ?? "none");
             }
@@ -375,7 +375,7 @@ public partial class ReadSideTests(SampleFixture fx) : IClassFixture<SampleFixtu
             await admin.GetProjectAsync(riverstone.Id) ?? throw new InvalidOperationException(),
             await admin.ImportAsync(fx.Seed),
         };
-        foreach (var thread in new[] { "general", "progress" }) outputs.Add(await places.GetChatAsync(riverstone.Id, thread));
+        foreach (var thread in new[] { "house-hunters", "progress" }) outputs.Add(await places.GetChatAsync(riverstone.Id, thread));
 
         var json = Timestamp().Replace(JsonSerializer.Serialize(outputs), "\"<time>\"");
         foreach (var n in flatNumbers) Assert.DoesNotContain(n, json, StringComparison.Ordinal);

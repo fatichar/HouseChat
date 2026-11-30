@@ -19,7 +19,7 @@ public enum OfficialKind { Owner, Builder }
 
 public enum OfficialStatus { Pending, Verified, Revoked }
 
-public enum PostKind { Comment, Review, Question, Update, Deal, Poll }
+public enum PostKind { Comment, Review, Question, Update, Deal, Poll, Petition }
 
 public enum ReactionType { Helpful, Join }
 
@@ -32,3 +32,12 @@ public enum ReportStatus { Open, Merged, Rejected, Resolved }
 /// current claimant (or a moderator) accepts or declines it. Only Accepted claims give access to the home page.
 /// </summary>
 public enum ClaimStatus { Accepted, Pending, Declined }
+
+/// <summary>
+/// What a role may do in a topic (section 3.5): Post = messages, replies, polls and deals; Ask = questions only (and replies under
+/// its own questions); Read = read only. Absent from the policy means Read. For the petition rows Post means allowed, Read means not.
+/// </summary>
+public enum TopicAccess { Read, Ask, Post }
+
+/// <summary>A petition's life (section 3.5). Draft is reserved: there is no draft screen yet, so petitions open at once.</summary>
+public enum PetitionStatus { Draft, Open, Closed, Removed }

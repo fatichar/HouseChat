@@ -1,0 +1,399 @@
+@implements IDisposable
+@inject IPetitionService Petitions
+@inject IProfileService Profiles
+@inject IPlaceEvents Events
+@inject ServiceGate Calls
+@inject NavigationManager Nav
+
+@* One petition (interactive island): what it asks and of whom, the count, signers' names for members (counts only for
+   everyone else), the organiser's updates, signing and withdrawing, and the organiser's and moderators' tools. Live on petition events. *@
+<div class="hc-scroll">
+    @if (_loaded && _p is null)
+    {
+        <p class="hc-chat-empty">This petition was removed or doesn't exist. <a href="@Fmt.BoardUrl(Slug)">Back to the Board</a></p>
+    }
+    else if (_p is { } p)
+    {
+        var open = p.Status == PetitionStatus.Open;
+        <article class="hc-pet">
+            @if (!open)
+            {
+                <div class="hc-pet-banner" role="status">
+                    <strong>Closed@(p.ClosedAt is { } closedAt ? $" {Fmt.DateIst(closedAt)}" : "")</strong>
+                    @if (p.Outcome is { } outcome) { <span>@outcome</span> }
+                </div>
+            }
+            <p class="hc-kind">Petition · @Fmt.PetitionState(p.Status)</p>
+            <h2 class="hc-pet-title">@p.Title</h2>
+            <dl class="hc-pet-facts">
+                <div><dt>To</dt><dd>@p.AddressedTo</dd></div>
+                <div><dt>Organiser</dt><dd>@p.OrganiserName · started @Fmt.DateIst(p.CreatedAt)</dd></div>
+                @if (p.ClosesAt is { } closes && open) { <div><dt>Closes</dt><dd>@Fmt.DateIst(closes)</dd></div> }
+            </dl>
+            <p class="hc-chips"><span class="hc-chip">Open to: @Fmt.OpenTo(p.AllowedRoles)</span></p>
+            <p class="hc-text hc-pet-body">@p.Body</p>
+
+            <section class="hc-pet-count" aria-label="Signatures">
+                <p class="hc-pet-total">@CountLine(p.Counts)</p>
+                @if (OtherRoles(p.Counts) is { Length: > 0 } others) { <p class="hc-hint">@others</p> }
+
+                @if (p.MySignature is { } mine)
+                {
+                    <p class="hc-pet-signed">You signed as <strong>@mine.Name</strong>@(mine.FlatInExport ? " · flat number in the organiser's copy" : "")</p>
+                    @if (open)
+                    {
+                        <button type="button" class="hc-btn hc-btn-small hc-btn-quiet" disabled="@_busy" @onclick="Withdraw">Withdraw my signature</button>
+                    }
+                }
+                else if (p.CanSign)
+                {
+                    <button type="button" class="hc-btn hc-btn-wide" disabled="@(!RendererInfo.IsInteractive)" @onclick="OpenSign">Sign</button>
+                }
+                else if (open && !p.IsMember)
+                {
+                    <div class="hc-pet-join">
+                        <JoinPanel Access="@(new PlaceAccess(_signedIn, null, false, true, false))" PlaceId="p.PlaceId" IsProject="true" Verb="sign"
+                                   Note="@($"Open to {Fmt.OpenTo(p.AllowedRoles)}.")" OnJoined="Joined" />
+                    </div>
+                }
+                else if (open && p.WhyNot is { } why)
+                {
+                    <p class="hc-lock">@why</p>
+                }
+            </section>
+            @if (_error is not null)
+            {
+                <p class="hc-error" role="alert">@_error <button type="button" class="hc-link-btn" @onclick="() => _error = null">Dismiss</button></p>
+            }
+            @if (_joined is not null)
+            {
+                <JoinNotice Outcome="_joined" OnClose="() => _joined = null" />
+            }
+
+            <section class="hc-pet-sec" aria-label="Who signed">
+                <h3>Who signed</h3>
+                @if (p.Signers is { } signers)
+                {
+                    @if (signers.Count == 0)
+                    {
+                        <p class="hc-hint">Nobody yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="hc-signers">
+                            @foreach (var s in signers)
+                            {
+                                <li>
+                                    <span class="hc-handle">@s.Name</span>
+                                    @if (Where(s) is { Length: > 0 } where) { <span class="hc-signer-where"> · @where</span> }
+                                    <span class="hc-badge">@Fmt.Role(s.Role)</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+                else
+                {
+                    <p class="hc-hint">Members see names. Others see counts only.</p>
+                }
+            </section>
+
+            <section class="hc-pet-sec" aria-label="Updates">
+                <h3>Updates from the organiser</h3>
+                @if (p.Updates.Count == 0)
+                {
+                    <p class="hc-hint">No updates yet.</p>
+                }
+                else
+                {
+                    <ul class="hc-pet-updates">
+                        @foreach (var u in p.Updates)
+                        {
+                            <li @key="u.Id"><time datetime="@u.At.ToString("O")">@Fmt.DateIst(u.At)</time> <span class="hc-text">@u.Body</span></li>
+                        }
+                    </ul>
+                }
+                @if (p.IsOrganiser)
+                {
+                    <div class="hc-inline">
+                        <input class="hc-input" maxlength="500" placeholder="Post a short update" aria-label="Update" @bind="_update" @bind:event="oninput" />
+                        <button type="button" class="hc-btn hc-btn-small" disabled="@(_busy || _update.Trim().Length == 0)" @onclick="PostUpdate">Post</button>
+                    </div>
+                }
+            </section>
+
+            <p class="hc-pet-discuss">
+                <a href="@($"{Fmt.TopicUrl(Slug, p.Discussion.ThreadKey)}#post-{p.Discussion.PostId}")">@Replies(p.Discussion)</a>
+            </p>
+
+            @if (p.CanManage || _moderator)
+            {
+                <section class="hc-pet-sec hc-pet-manage" aria-label="Manage">
+                    <h3>@(p.IsOrganiser ? "For the organiser" : "For moderators")</h3>
+                    @if (p.IsOrganiser)
+                    {
+                        <p><a class="hc-btn hc-btn-small hc-btn-quiet" href="@($"/petitions/{p.Id}/export.csv")" download data-enhance-nav="false">Download signatures</a></p>
+                        <p class="hc-hint">A CSV with names, roles, tower and floor, and flat numbers only for signers who allowed it.</p>
+                    }
+                    @if (open && p.CanManage)
+                    {
+                        <label class="hc-field">
+                            <span>Close with an outcome</span>
+                            <input class="hc-input" maxlength="200" placeholder="Sent to the builder on 2 Dec" @bind="_outcome" @bind:event="oninput" />
+                        </label>
+                        <button type="button" class="hc-btn hc-btn-small" disabled="@(_busy || (p.IsOrganiser && _outcome.Trim().Length == 0))" @onclick="Close">Close petition</button>
+                    }
+                    @if (_moderator)
+                    {
+                        <div class="hc-row-btns">
+                            @if (_confirmRemove)
+                            {
+                                <span class="hc-act-confirm">Remove this petition? Its card leaves the chat too.
+                                    <button type="button" class="hc-act hc-act-danger" disabled="@_busy" @onclick="Remove">Remove</button>
+                                    <button type="button" class="hc-act" @onclick="() => _confirmRemove = false">Cancel</button>
+                                </span>
+                            }
+                            else
+                            {
+                                <button type="button" class="hc-link-btn hc-danger" @onclick="() => _confirmRemove = true">Remove petition</button>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </article>
+    }
+</div>
+
+@if (_signing && _p is { } sp)
+{
+    <Sheet Title="Sign this petition" OnClose="() => _signing = false">
+        <label class="hc-field">
+            <span>Full name</span>
+            <input class="hc-input" maxlength="80" autocomplete="name" @bind="_name" @bind:event="oninput" />
+        </label>
+        <label class="hc-check hc-check-block">
+            <input type="checkbox" @bind="_confirm" />
+            This is my real name. Members of this project will see it with the petition.
+        </label>
+        @if (sp.HasFlat)
+        {
+            <label class="hc-check hc-check-block">
+                <input type="checkbox" @bind="_includeFlat" />
+                Include my flat number in the copy the organiser sends
+            </label>
+        }
+        @if (_signError is not null)
+        {
+            <p class="hc-error" role="alert">@_signError</p>
+        }
+        <div class="hc-sheet-actions">
+            <button type="button" class="hc-btn" disabled="@(_busy || !_confirm || _name.Trim().Length < 2)" @onclick="Sign">@(_busy ? "Signing…" : "Sign")</button>
+        </div>
+    </Sheet>
+}
+
+@code {
+    [Parameter, EditorRequired] public long PetitionId { get; set; }
+    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+    /// <summary>Opens the signing sheet at once (the card's "Sign" link), when the viewer may sign.</summary>
+    [Parameter] public bool OpenSignSheet { get; set; }
+
+    private PetitionDetail? _p;
+    private bool _loaded;
+    private bool _signedIn;
+    private bool _moderator;
+    private string _displayName = "";
+    private IDisposable? _subscription;
+    private bool _busy;
+    private string? _error;
+    private JoinOutcome? _joined;
+
+    private bool _signing;
+    private string _name = "";
+    private bool _confirm;
+    private bool _includeFlat;
+    private string? _signError;
+
+    private string _update = "";
+    private string _outcome = "";
+    private bool _confirmRemove;
+    private bool _autoOpened;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Calls.RunAsync(async () =>
+        {
+            var me = await Profiles.GetAsync();
+            _signedIn = me is not null;
+            _moderator = me?.IsModerator == true;
+            _displayName = me?.DisplayName ?? "";
+            _p = await Petitions.GetAsync(PetitionId);
+            return true;
+        });
+        _loaded = true;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Not just on the first render: that one can come before the petition has loaded. Only interactive renders get here.
+        if (_subscription is null && _p is { } p)
+        {
+            var cardId = p.Discussion.PostId;
+            _subscription = Events.Subscribe(p.PlaceId, e =>
+            {
+                if (e.PostId != cardId) return;
+                if (e.Kind is not (PlaceEventKind.PetitionSigned or PlaceEventKind.PetitionUpdated or PlaceEventKind.PetitionClosed or PlaceEventKind.PostDeleted)) return;
+                _ = InvokeAsync(async () =>
+                {
+                    try
+                    {
+                        await ReloadAsync();
+                        StateHasChanged();
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or TaskCanceledException)
+                    {
+                        // Skipped; the next load has it.
+                    }
+                });
+            });
+        }
+        if (OpenSignSheet && !_autoOpened && _p is not null)
+        {
+            _autoOpened = true;
+            if (!_p.CanSign) return;
+            OpenSign();
+            StateHasChanged();
+        }
+    }
+
+    private async Task ReloadAsync() => _p = await Calls.RunAsync(() => Petitions.GetAsync(PetitionId));
+
+    private void OpenSign()
+    {
+        _name = _displayName;
+        _confirm = false;
+        _includeFlat = false;
+        _signError = null;
+        _signing = true;
+    }
+
+    private async Task Sign()
+    {
+        _busy = true;
+        _signError = null;
+        try
+        {
+            var result = await Calls.RunAsync(() => Petitions.SignAsync(PetitionId, new SignPetition(_name, _confirm, _includeFlat)));
+            if (!result.Ok || result.Value is null)
+            {
+                _signError = result.Error ?? "That didn't work. Try again.";
+                return;
+            }
+            _p = result.Value;
+            _signing = false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Withdraw()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await Calls.RunAsync(() => Petitions.WithdrawAsync(PetitionId));
+            if (!result.Ok || result.Value is null) _error = result.Error ?? "That didn't work. Try again.";
+            else _p = result.Value;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PostUpdate()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await Calls.RunAsync(() => Petitions.PostUpdateAsync(PetitionId, _update));
+            if (!result.Ok) { _error = result.Error ?? "That didn't post. Try again."; return; }
+            _update = "";
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Close()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await Calls.RunAsync(() => Petitions.CloseAsync(PetitionId, _outcome));
+            if (!result.Ok) { _error = result.Error ?? "That didn't work. Try again."; return; }
+            _outcome = "";
+            await ReloadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Remove()
+    {
+        _busy = true;
+        _error = null;
+        var removed = false;
+        try
+        {
+            var result = await Calls.RunAsync(() => Petitions.RemoveAsync(PetitionId));
+            if (!result.Ok) _error = result.Error ?? "That didn't work. Try again.";
+            else removed = true;
+        }
+        finally
+        {
+            _busy = false;
+            _confirmRemove = false;
+        }
+        if (removed) Nav.NavigateTo(Fmt.BoardUrl(Slug), replace: true);
+    }
+
+    private async Task Joined(JoinOutcome outcome)
+    {
+        _joined = outcome;
+        await ReloadAsync();
+    }
+
+    /// <summary>"48 signed · 35 owners covering 31 flats".</summary>
+    private static string CountLine(PetitionCounts c)
+    {
+        var line = $"{Fmt.Count(c.Total)} signed";
+        var owners = c.ByRole.FirstOrDefault(r => r.Role == MembershipRole.Buyer)?.Count ?? 0;
+        if (owners > 0) line += $" · {Fmt.Count(owners)} owner{(owners == 1 ? "" : "s")}";
+        if (owners > 0 && c.FlatsCovered > 0) line += $" covering {Fmt.Count(c.FlatsCovered)} flat{(c.FlatsCovered == 1 ? "" : "s")}";
+        return line;
+    }
+
+    /// <summary>The other signers by role: "12 tenants / residents · 3 prospective buyers".</summary>
+    private static string OtherRoles(PetitionCounts c) =>
+        string.Join(" · ", c.ByRole.Where(r => r.Role != MembershipRole.Buyer).Select(r => $"{Fmt.Count(r.Count)} {Fmt.RolePlural(r.Role, r.Count)}"));
+
+    /// <summary>"Tower C · floor 12" from the signer's flat, never the flat number.</summary>
+    private static string Where(SignerView s) =>
+        string.Join(" · ", new[] { s.Tower is { Length: > 0 } t ? $"Tower {t.ToUpperInvariant()}" : null, s.FloorBand }.Where(x => x is not null));
+
+    private static string Replies(PetitionDiscussion d) =>
+        $"{(d.Replies == 0 ? "No replies yet" : d.Replies == 1 ? "1 reply" : $"{Fmt.Count(d.Replies)} replies")} in {d.ThreadTitle} ›";
+
+    public void Dispose() => _subscription?.Dispose();
+}

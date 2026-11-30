@@ -38,16 +38,18 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
     /// <summary>One signed-in member (or nobody) with their own database context, like one request.</summary>
     private sealed class Actor : IDisposable
     {
-        public Actor(WriteTests t, long? id)
+        public Actor(WriteTests t, long? id, IPostingPolicy? policy = null)
         {
             Id = id;
             Db = t.Fx.NewDb();
             var me = new FixedUser(id);
             Places = new PlaceService(Db, me);
             Feed = new FeedService(Db, me);
-            Members = new MembershipService(Db, me);
+            Policy = policy ?? t.Fx.NewPolicy();
+            Members = new MembershipService(Db, me, Policy);
             Home = new HomeService(Db, me, t.Media);
-            Talk = new DiscussionService(Db, me, t._bus, t.Media, Places);
+            Talk = new DiscussionService(Db, me, t._bus, t.Media, Places, Policy);
+            Petitions = new PetitionService(Db, me, t._bus, Policy);
             Profile = new ProfileService(Db, me);
         }
 
@@ -59,10 +61,12 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         public HomeService Home { get; }
         public DiscussionService Talk { get; }
         public ProfileService Profile { get; }
+        public IPostingPolicy Policy { get; }
+        public PetitionService Petitions { get; }
         public void Dispose() => Db.Dispose();
     }
 
-    private Actor As(User? user) => new(this, user?.Id);
+    private Actor As(User? user, IPostingPolicy? policy = null) => new(this, user?.Id, policy);
 
     private async Task<User> NewUserAsync(string? name = null)
     {
@@ -124,7 +128,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         return co;
     }
 
-    private async Task<User> MemberAsync(long placeId, MembershipRole role = MembershipRole.Prospect)
+    private async Task<User> MemberAsync(long placeId, MembershipRole role = MembershipRole.Buyer)
     {
         var user = await NewUserAsync();
         using var a = As(user);
@@ -224,7 +228,8 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         Assert.Null(joined.Value.HomeSlug);
         Assert.Equal(role, (await a.Db.Memberships.SingleAsync(m => m.UserId == user.Id && m.PlaceId == w.ProjectId)).Role);
         var access = await a.Members.GetAccessAsync(w.ProjectId);
-        Assert.Equal(new PlaceAccess(true, role, false, true, true), access);
+        Assert.Equal(new PlaceAccess(true, role, false, true, true), access with { Topics = null, CanStartPetition = false });
+        Assert.NotNull(access.Topics);
 
         Assert.Equal(WriteStatus.Conflict, (await a.Members.JoinAsync(w.ProjectId, role)).Status);
     }
@@ -806,27 +811,27 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         var w = await NewWorldAsync();
         var outsider = await NewUserAsync();
         using var o = As(outsider);
-        Assert.Equal(WriteStatus.NotMember, (await o.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "hi"))).Status);
+        Assert.Equal(WriteStatus.NotMember, (await o.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "hi"))).Status);
         using var nobody = As(null);
-        Assert.Equal(WriteStatus.NotSignedIn, (await nobody.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "hi"))).Status);
+        Assert.Equal(WriteStatus.NotSignedIn, (await nobody.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "hi"))).Status);
 
         var member = await MemberAsync(w.ProjectId, MembershipRole.Tenant);
         using var m = As(member);
-        var ok = await m.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "  Water pressure is low on top floors.  "));
+        var ok = await m.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "  Water pressure is low on top floors.  "));
         Assert.True(ok.Ok, ok.Error);
         Assert.Equal("Water pressure is low on top floors.", ok.Value!.Body);
         Assert.True(ok.Value.Mine);
         Assert.Equal(MembershipRole.Tenant, ok.Value.Author.Role);
-        Assert.Contains(await m.Places.GetChatAsync(w.ProjectId, "general"), x => x.Id == ok.Value.Id);
+        Assert.Contains(await m.Places.GetChatAsync(w.ProjectId, "house-hunters"), x => x.Id == ok.Value.Id);
 
-        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, " "))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, new string('x', 2001)))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, " "))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, new string('x', 2001)))).Status);
         Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "nope", PostKind.Comment, "hi"))).Status);
         Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "reviews", PostKind.Comment, "hi"))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Deal, "hi"))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Review, "hi"))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Deal, "hi"))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await m.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Review, "hi"))).Status);
         Assert.True((await m.Talk.PostAsync(new NewPost(w.ProjectId, "deals", PostKind.Deal, "Modular kitchen, 20 flats"))).Ok);
-        Assert.Equal(WriteStatus.NotFound, (await m.Talk.PostAsync(new NewPost(987654321, "general", PostKind.Comment, "hi"))).Status);
+        Assert.Equal(WriteStatus.NotFound, (await m.Talk.PostAsync(new NewPost(987654321, "house-hunters", PostKind.Comment, "hi"))).Status);
     }
 
     [Fact]
@@ -919,7 +924,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         var other = await MemberAsync(w.ProjectId);
         using var a = As(author);
         using var o = As(other);
-        var msg = (await a.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "first draft"))).Value!;
+        var msg = (await a.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "first draft"))).Value!;
 
         Assert.Equal(WriteStatus.Forbidden, (await o.Talk.EditAsync(msg.Id, "hijack")).Status);
         Assert.Equal(WriteStatus.Forbidden, (await o.Talk.DeleteAsync(msg.Id)).Status);
@@ -937,7 +942,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         using var anon = As(null);
         foreach (var viewer in new[] { a, o, anon })
         {
-            var chat = await viewer.Places.GetChatAsync(w.ProjectId, "general");
+            var chat = await viewer.Places.GetChatAsync(w.ProjectId, "house-hunters");
             var placeholder = chat.Single(m => m.Id == msg.Id);
             Assert.True(placeholder.Deleted);
             Assert.Equal("", placeholder.Body);
@@ -957,7 +962,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         var b = await MemberAsync(w.ProjectId);
         using var ua = As(a);
         using var ub = As(b);
-        var chat = (await ua.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "Parking is chaos"))).Value!;
+        var chat = (await ua.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "Parking is chaos"))).Value!;
         var deal = (await ua.Talk.PostAsync(new NewPost(w.ProjectId, "deals", PostKind.Deal, "Solar heaters, need 10 flats"))).Value!;
 
         var on = await ub.Talk.ToggleReactionAsync(chat.Id, ReactionType.Helpful);
@@ -978,6 +983,19 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         Assert.Equal(WriteStatus.NotFound, (await ub.Talk.ToggleReactionAsync(987654321, ReactionType.Helpful)).Status);
     }
 
+    /// <summary>The poll form sends a closing time in India (+05:30); Npgsql only takes UTC for timestamptz, so the service converts it.</summary>
+    [Fact]
+    public async Task A_poll_closing_time_in_local_time_is_stored_as_utc()
+    {
+        var w = await NewWorldAsync();
+        using var a = As(await MemberAsync(w.ProjectId));
+        var closes = DateTimeOffset.UtcNow.AddDays(3).ToOffset(TimeSpan.FromMinutes(330));
+        var created = await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Which weekend?", ["Sat", "Sun"], ClosesAt: closes));
+        Assert.True(created.Ok, created.Error);
+        var stored = await a.Db.Polls.AsNoTracking().Where(p => p.PostId == created.Value!.Id).Select(p => p.ClosesAt).SingleAsync();
+        Assert.Equal(closes.UtcTicks / TimeSpan.TicksPerSecond, stored!.Value.UtcTicks / TimeSpan.TicksPerSecond);
+    }
+
     [Fact]
     public async Task Any_member_starts_a_poll_and_only_members_vote()
     {
@@ -988,14 +1006,14 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         using var v = As(voter);
         using var outsider = As(await NewUserAsync());
 
-        Assert.Equal(WriteStatus.NotMember, (await outsider.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", "Q?", ["A", "B"]))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", "Q?", ["A"]))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", "Q?", ["A", "a"]))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", " ", ["A", "B"]))).Status);
+        Assert.Equal(WriteStatus.NotMember, (await outsider.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Q?", ["A", "B"]))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Q?", ["A"]))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Q?", ["A", "a"]))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", " ", ["A", "B"]))).Status);
         Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "reviews", "Q?", ["A", "B"]))).Status);
-        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", "Q?", ["A", "B"], ClosesAt: DateTimeOffset.UtcNow.AddMinutes(-5)))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Q?", ["A", "B"], ClosesAt: DateTimeOffset.UtcNow.AddMinutes(-5)))).Status);
 
-        var created = await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", "Which weekend for the clean-up drive?", ["Sat", "Sun"], ShowResultsBeforeVote: false));
+        var created = await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Which weekend for the clean-up drive?", ["Sat", "Sun"], ShowResultsBeforeVote: false));
         Assert.True(created.Ok, created.Error);
         var poll = created.Value!.Poll!;
         Assert.Equal(PostKind.Poll, created.Value.Kind);
@@ -1014,7 +1032,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         Assert.All((await a.Places.GetMessageAsync(w.ProjectId, created.Value.Id))!.Poll!.Options, o => Assert.Null(o.Votes));
 
         // A poll is only made with its options, and its question doesn't change after people vote.
-        Assert.Equal(WriteStatus.Invalid, (await a.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Poll, "Bare poll?"))).Status);
+        Assert.Equal(WriteStatus.Invalid, (await a.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Poll, "Bare poll?"))).Status);
         Assert.Equal(WriteStatus.Invalid, (await a.Talk.EditAsync(created.Value.Id, "Which weekday instead?")).Status);
     }
 
@@ -1075,10 +1093,10 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
         using var thrower = _bus.Subscribe(w.ProjectId, _ => throw new InvalidOperationException("a broken circuit"));
 
         using var a = As(user);
-        var msg = (await a.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "hello"))).Value!;
+        var msg = (await a.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "hello"))).Value!;
         await a.Talk.ToggleReactionAsync(msg.Id, ReactionType.Helpful);
         await a.Talk.EditAsync(msg.Id, "hello again");
-        var poll = (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "general", "Q?", ["A", "B"]))).Value!;
+        var poll = (await a.Talk.CreatePollAsync(new NewPoll(w.ProjectId, "house-hunters", "Q?", ["A", "B"]))).Value!;
         await a.Talk.VoteAsync(poll.Id, [poll.Poll!.Options[0].Id]);
         await a.Talk.DeleteAsync(msg.Id);
 
@@ -1092,7 +1110,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
 
         mine.Dispose();
         var before = seen.Count;
-        await a.Talk.PostAsync(new NewPost(w.ProjectId, "general", PostKind.Comment, "after unsubscribe"));
+        await a.Talk.PostAsync(new NewPost(w.ProjectId, "house-hunters", PostKind.Comment, "after unsubscribe"));
         Assert.Equal(before, seen.Count);
     }
 

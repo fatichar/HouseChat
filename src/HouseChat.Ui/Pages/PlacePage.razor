@@ -1,7 +1,9 @@
 @page "/p/{Slug}"
 @page "/p/{Slug}/{Section}"
 @page "/p/{Slug}/t/{Topic}"
+@page "/p/{Slug}/board/{PetitionId:long}"
 @inject IPlaceService Places
+@inject IPetitionService Petitions
 @inject IFeedService Feeds
 @inject IMembershipService Members
 @inject NavigationManager Nav
@@ -10,6 +12,7 @@
   Two states for every page, project or flat:
   - Landing (/p/{slug}): the full header, the tabs below it, and a preview of the discussion.
   - Focused (a tab or topic): the header collapses to one bar and the tab's content fills the screen.
+    The Board (/p/{slug}/board) sits with the topics; a petition (/p/{slug}/board/{id}) opens from it.
   Back follows the browser history (see housechat.js); its href is only the fallback for shared links.
 *@
 
@@ -38,7 +41,7 @@
                         <Tabs Place="p" Active="discuss" />
                         @if (isProject)
                         {
-                            <TopicList Place="p" />
+                            <TopicList Place="p" Board="_board" />
                             <TakePart @rendermode="Islands.Mode" PlaceId="p.Id" IsProject="true" />
                         }
                         else if (!p.IsPublished)
@@ -89,7 +92,7 @@
                                     <PeopleView People="_people" />
                                     break;
                                 default:
-                                    <TopicList Place="p" />
+                                    <TopicList Place="p" Board="_board" />
                                     <TakePart @rendermode="Islands.Mode" PlaceId="p.Id" IsProject="true" />
                                     break;
                             }
@@ -97,25 +100,32 @@
                     }
                     break;
 
+                case View.Board:
+                    <CompactBar Title="Board" Subtitle="@($"{p.Title} · petitions")" BackHref="@Fmt.PlaceUrl(p.Slug)"
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <TopicStrip Place="p" Current="board" />
+                    <BoardRoom @rendermode="Islands.Mode" PlaceId="p.Id" Slug="@p.Slug" />
+                    break;
+
+                case View.Petition:
+                    <CompactBar Title="@_petition!.Title" Subtitle="@($"{p.Title} · petition")" BackHref="@Fmt.BoardUrl(p.Slug)"
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                    <PetitionRoom @rendermode="Islands.Mode" PetitionId="_petition.Id" Slug="@p.Slug" OpenSignSheet="@(SignQuery == 1)" />
+                    break;
+
                 case View.Topic:
                 case View.Reviews:
                     var topic = p.Threads.Single(t => t.Key == Topic);
                     <CompactBar Title="@topic.Title" Subtitle="@($"{p.Title} · {Plural(topic.PostCount, "post")}")" BackHref="@Fmt.PlaceUrl(p.Slug)"
                                 InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
-                    <nav class="hc-chips hc-chips-scroll hc-strip" aria-label="Topics">
-                        @foreach (var t in p.Threads)
-                        {
-                            <a class="hc-chip @(t.Key == Topic ? "on" : "")" href="@Fmt.TopicUrl(p.Slug, t.Key)" data-replace
-                               aria-current="@(t.Key == Topic ? "page" : null)">@t.Title</a>
-                        }
-                    </nav>
+                    <TopicStrip Place="p" Current="@topic.Key" />
                     @if (_view == View.Reviews)
                     {
                         <ReviewsRoom @rendermode="Islands.Mode" PlaceId="p.Id" Blurb="@topic.Blurb" />
                     }
                     else
                     {
-                        <ChatRoom @rendermode="Islands.Mode" PlaceId="p.Id" ThreadKey="@topic.Key" IsProject="true"
+                        <ChatRoom @rendermode="Islands.Mode" PlaceId="p.Id" ThreadKey="@topic.Key" IsProject="true" Slug="@p.Slug"
                                   Empty="@($"Nothing here yet. {topic.Blurb}")" />
                     }
                     break;
@@ -140,7 +150,7 @@
 }
 
 @code {
-    private enum View { Landing, Section, Topic, Reviews }
+    private enum View { Landing, Section, Topic, Reviews, Board, Petition }
 
     private static readonly string[] ProjectSections = ["discuss", "details", "units", "people"];
     private static readonly string[] HomeSections = ["discuss", "details", "people"];
@@ -151,6 +161,9 @@
     [Parameter] public string Slug { get; set; } = "";
     [Parameter] public string? Section { get; set; }
     [Parameter] public string? Topic { get; set; }
+    [Parameter] public long? PetitionId { get; set; }
+    /// <summary>?sign=1 from a petition card's "Sign": the petition page opens its signing sheet.</summary>
+    [SupplyParameterFromQuery(Name = "sign")] public int? SignQuery { get; set; }
 
     private PlaceDetail? _place;
     private View _view;
@@ -160,6 +173,8 @@
     private PlaceAccess _access = PlaceAccess.None;
     private IReadOnlyList<UnitSummary> _units = [];
     private PeopleSummary? _people;
+    private PetitionBoard? _board;
+    private PetitionDetail? _petition;
 
     /// <summary>A home page still private: only its owners get this far.</summary>
     private bool IsPrivate => _place is { IsPublished: false };
@@ -176,21 +191,43 @@
             Nav.NavigateTo(Fmt.PlaceUrl(moved) + rest, replace: true);
             return;
         }
+        // A topic that no longer exists (General) goes where the catalog says; the old link keeps working.
+        if (lookup.Place is { Kind: PlaceKind.Project } found && Topic is not null && ThreadCatalog.Renamed.TryGetValue(Topic, out var renamedTo))
+        {
+            Nav.NavigateTo(Fmt.TopicUrl(found.Slug, renamedTo), replace: true);
+            return;
+        }
         if (lookup.Place is not { } p || ResolveView(p) is not { } view)
         {
             Nav.NotFound();
             return;
         }
 
+        var isProject = p.Kind == PlaceKind.Project;
+        _board = null;
+        _petition = null;
+        if (view == View.Petition)
+        {
+            // A petition of another project (or a removed one) isn't found here.
+            _petition = await Petitions.GetAsync(PetitionId!.Value);
+            if (_petition is null || _petition.PlaceId != p.Id)
+            {
+                Nav.NotFound();
+                return;
+            }
+        }
         _view = view;
         _section = Section ?? "discuss";
-        var isProject = p.Kind == PlaceKind.Project;
         // Only a home page has owners (claimants), who get its private record and the publish switch.
         _access = isProject ? PlaceAccess.None : await Members.GetAccessAsync(p.Id);
         switch (view)
         {
             case View.Landing when !isProject && p.IsPublished:
                 _chat = (await Places.GetChatAsync(p.Id, p.Threads[0].Key)).Where(m => !m.Deleted).TakeLast(PreviewCount).ToList();
+                break;
+            case View.Landing when isProject:
+            case View.Section when isProject && _section == "discuss":
+                _board = await Petitions.GetBoardAsync(p.Id);
                 break;
             case View.Section when _section == "units":
                 _units = await Places.GetUnitsAsync(p.Id);
@@ -208,6 +245,8 @@
     private View? ResolveView(PlaceDetail p)
     {
         var isProject = p.Kind == PlaceKind.Project;
+        if (PetitionId is not null) return isProject ? View.Petition : null;
+        if (Section == "board") return isProject ? View.Board : null;
         if (Topic is not null)
             return isProject && p.Threads.Any(t => t.Key == Topic) ? (Topic == "reviews" ? View.Reviews : View.Topic) : null;
         if (Section is null) return View.Landing;
@@ -227,6 +266,8 @@
         var what = _view switch
         {
             View.Topic or View.Reviews => p.Threads.Single(t => t.Key == Topic).Title + " · ",
+            View.Board => "Board · ",
+            View.Petition => _petition!.Title + " · ",
             View.Section => SectionTitle(p, _section) + " · ",
             _ => "",
         };

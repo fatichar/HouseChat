@@ -96,6 +96,10 @@ else
             <label>Configurations
                 <input @bind="_form.Config" placeholder="2, 3 BHK" />
             </label>
+            <label>Residents topic
+                <span><input type="checkbox" @bind="_form.ResidentsEnabled" /> Show it now</span>
+                <small class="hc-muted">Residents opens by itself once the stage is Ready to move. Turn it on early for a project handing over in phases.</small>
+            </label>
         </div>
         @if (_localities.Count == 0)
         {
