@@ -953,7 +953,7 @@ public sealed partial class WriteTests(PostgresFixture fx) : IClassFixture<Postg
             var placeholder = chat.Single(m => m.Id == msg.Id);
             Assert.True(placeholder.Deleted);
             Assert.Equal("", placeholder.Body);
-            Assert.False(placeholder.Mine);
+            Assert.Equal(viewer == a, placeholder.Mine); // stays on the author's side of the chat
             Assert.Empty(placeholder.Photos!);
             Assert.Equal("Deleted message", chat.Single(m => m.Id == reply.Value!.Id).Quote!.Body);
         }
