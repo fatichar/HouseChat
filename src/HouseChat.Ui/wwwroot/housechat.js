@@ -62,6 +62,27 @@
         }
     }, true);
 
+    // 7. Invite/share button (button[data-share]): the system share dialog where the browser has one
+    //    (phones, Safari, Edge), otherwise copy the link.
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-share]');
+        if (!btn) return;
+        var url = new URL(btn.getAttribute('data-share'), location.origin).href;
+        var title = btn.getAttribute('data-share-title') || document.title;
+        var data = { title: title, text: 'Join the discussion about ' + title + ' on HouseChat', url: url };
+        function copy() {
+            if (!navigator.clipboard) { window.prompt('Copy this link', url); return; }
+            navigator.clipboard.writeText(url).then(function () {
+                var old = btn.getAttribute('aria-label');
+                btn.setAttribute('aria-label', 'Link copied'); btn.title = 'Link copied';
+                setTimeout(function () { btn.setAttribute('aria-label', old); btn.removeAttribute('title'); }, 2000);
+            });
+        }
+        if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
+            navigator.share(data).catch(function (err) { if (err && err.name !== 'AbortError') copy(); });
+        } else copy();
+    });
+
     // 6. Composer: Enter sends on a desktop (a real keyboard); Shift+Enter, and Enter on a phone, add a new line.
     document.addEventListener('keydown', function (e) {
         var box = e.target && e.target.closest && e.target.closest('textarea[data-enter-send]');

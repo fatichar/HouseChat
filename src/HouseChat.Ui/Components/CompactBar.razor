@@ -8,6 +8,12 @@
         <h1>@Title</h1>
         @if (Subtitle is not null) { <p>@Subtitle</p> }
     </div>
+    @if (ShareHref is not null)
+    {
+        <button type="button" class="hc-icon-btn" data-share="@ShareHref" data-share-title="@Title" aria-label="Invite people">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4l4 4M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+    }
     @if (InfoHref is not null)
     {
         <a class="hc-icon-btn hc-info-btn" href="@InfoHref" aria-label="Details">
@@ -21,6 +27,8 @@
     [Parameter] public string? Subtitle { get; set; }
     [Parameter, EditorRequired] public string BackHref { get; set; } = "/";
     [Parameter] public string? InfoHref { get; set; }
+    /// <summary>Page to invite people to; shows a share button (system share dialog) when set.</summary>
+    [Parameter] public string? ShareHref { get; set; }
     [Parameter, EditorRequired] public string AvatarName { get; set; } = "";
     [Parameter] public string? AvatarKey { get; set; }
     [Parameter] public string? Class { get; set; }

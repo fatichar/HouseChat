@@ -29,7 +29,7 @@
             {
                 case View.Landing:
                     <CompactBar Class="hc-wide-only" Title="@p.Title" Subtitle="@Subtitle(p)" BackHref="@LandingBack(p)"
-                                AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                                AvatarName="@p.Title" AvatarKey="@p.Slug" ShareHref="@(isProject ? Fmt.PlaceUrl(p.Slug) : null)" />
                     <div class="hc-scroll">
                         <div class="hc-narrow-only">
                             <PlaceSummary Place="p" Heading="true" BackHref="@LandingBack(p)" IsPrivate="@IsPrivate" />
@@ -63,7 +63,7 @@
 
                 case View.Section:
                     <CompactBar Title="@p.Title" Subtitle="@SectionTitle(p, _section)" BackHref="@Fmt.PlaceUrl(p.Slug)"
-                                InfoHref="@(_section == "details" ? null : Fmt.SectionUrl(p.Slug, "details"))" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                                InfoHref="@(_section == "details" ? null : Fmt.SectionUrl(p.Slug, "details"))" AvatarName="@p.Title" AvatarKey="@p.Slug" ShareHref="@(isProject ? Fmt.PlaceUrl(p.Slug) : null)" />
                     <Tabs Place="p" Active="@_section" Replace="true" />
                     @if (_access.IsClaimant)
                     {
@@ -102,14 +102,14 @@
 
                 case View.Board:
                     <CompactBar Title="Board" Subtitle="@($"{p.Title} · petitions")" BackHref="@Fmt.PlaceUrl(p.Slug)"
-                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" ShareHref="@(isProject ? Fmt.PlaceUrl(p.Slug) : null)" />
                     <TopicStrip Place="p" Current="board" />
                     <BoardRoom @rendermode="Islands.Mode" PlaceId="p.Id" Slug="@p.Slug" />
                     break;
 
                 case View.Petition:
                     <CompactBar Title="@_petition!.Title" Subtitle="@($"{p.Title} · petition")" BackHref="@Fmt.BoardUrl(p.Slug)"
-                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" ShareHref="@(isProject ? Fmt.PlaceUrl(p.Slug) : null)" />
                     <PetitionRoom @rendermode="Islands.Mode" PetitionId="_petition.Id" Slug="@p.Slug" OpenSignSheet="@(SignQuery == 1)" />
                     break;
 
@@ -117,7 +117,7 @@
                 case View.Reviews:
                     var topic = p.Threads.Single(t => t.Key == Topic);
                     <CompactBar Title="@topic.Title" Subtitle="@($"{p.Title} · {Plural(topic.PostCount, "post")}")" BackHref="@Fmt.PlaceUrl(p.Slug)"
-                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" />
+                                InfoHref="@Fmt.SectionUrl(p.Slug, "details")" AvatarName="@p.Title" AvatarKey="@p.Slug" ShareHref="@(isProject ? Fmt.PlaceUrl(p.Slug) : null)" />
                     <TopicStrip Place="p" Current="@topic.Key" />
                     @if (_view == View.Reviews)
                     {
